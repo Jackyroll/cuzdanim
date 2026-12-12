@@ -27,7 +27,7 @@ export function render(){recalcBalances();applyTheme();const v=ui.view;
  if(keep){const n=app.querySelector(keep.key);if(n){if('value'in n&&n.value!==keep.value)n.value=keep.value;n.focus({preventScroll:true});try{if(keep.s!=null)n.setSelectionRange(keep.s,keep.e)}catch(err){/* seçim desteklenmiyor */}}}
  const nv=['installments','regular','tips','flow','plan'].includes(v)?'home':v;
  $('#nav').innerHTML=NAV.map(([k,l,i])=>k==='add'?`<button data-a="add" aria-label="Yeni kayıt ekle"><span class="add">${ic('plus',2.4)}</span></button>`:`<button data-a="go" data-v="${k}" class="${nv===k?'on':''}" aria-current="${nv===k?'page':'false'}">${ic(i,1.8)}<span>${l}</span></button>`).join('')}
-export function commit(msg){save();checkBudgets();render();if(msg)toast(msg)}
+export function commit(msg){document.querySelectorAll('.toast.undo').forEach(x=>x.remove());save();checkBudgets();render();if(msg)toast(msg)}
 /* kasa açılınca (ya da deneme modunda) çağrılır */
 export function startApp(s){closeSheet();ui.view='home';ui.card=null;set_state(migrate(s));syncSubs();postRecurring();postLoans();recalcBalances();checkMaturities();checkBudgets();save();render();schedulePrices();armLock()}
 document.addEventListener('visibilitychange',()=>{if(state)schedulePrices()});

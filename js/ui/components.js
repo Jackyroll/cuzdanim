@@ -90,6 +90,11 @@ export const opt=(v,l,sel)=>`<option value="${esc(v)}" ${sel?'selected':''}>${es
 export const delBtn=(a,id)=>`<button type="button" class="btn danger" data-a="del" data-k="${a}" data-id="${esc(id)}">Sil</button>`;
 export const val=n=>n!==''&&n!=null&&n!==0?fmIn(n):'';
 export function dateField(id,name,v,label,attrs=''){return`<div class="field" ${attrs}><label for="${id}" data-lbl-date>${label}</label><div class="datebox"><input id="${id}" name="${name}" data-date inputmode="numeric" placeholder="gg/aa/yyyy" maxlength="10" autocomplete="off" value="${toDMY(v)}"><span class="cal" title="Takvimden seç">${ic('cal',1.8)}<input type="date" tabindex="-1" aria-label="Takvimden tarih seç" data-for="${id}" value="${v||''}"></span></div></div>`}
-export function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;t.setAttribute('aria-hidden','true');document.body.appendChild(t);setTimeout(()=>t.remove(),2600);
+/* "Silindi · Geri al": 8 sn açık kalır; başka bir bildirim ya da kayıt gelince kapanır (geri alma eski veriyi yazmasın) */
+export function undoToast(m,onUndo,ms=8000){toast(m);const t=document.querySelector('.toast');if(!t)return;t.classList.add('undo');t.removeAttribute('aria-hidden');
+ const b=document.createElement('button');b.type='button';b.className='undo-b';b.textContent='Geri al';
+ b.addEventListener('click',e=>{e.stopPropagation();t.remove();onUndo()});t.appendChild(b);const live=document.getElementById('live');if(live)setTimeout(()=>{live.textContent=m+'. Geri almak için Geri al düğmesine dokun.'},40);
+ setTimeout(()=>t.remove(),ms)}
+export function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;t.setAttribute('aria-hidden','true');document.body.appendChild(t);setTimeout(()=>{if(!t.classList.contains('undo'))t.remove()},2600);
  /* ekran okuyucu için kalıcı canlı bölge */
  const live=document.getElementById('live');if(live){live.textContent='';setTimeout(()=>{live.textContent=m},30)}}

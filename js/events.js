@@ -10,7 +10,7 @@ import {makeSub,postRecurring,recName,recWhen,subCandidates,subKey,subTx,syncSub
 import {Notifier} from './notify.js';
 import {pxChanged,refreshPrices,schedulePrices,set_pxErr} from './prices.js';
 import {freshState,save,set_state,state,ui} from './store.js';
-import {closeSheet,delBtn,openSheet,sheetClosedAt,toast} from './ui/components.js';
+import {closeSheet,delBtn,openSheet,sheetClosedAt,toast,undoToast} from './ui/components.js';
 import {applyTheme,setColor} from './ui/theme.js';
 import {$,NF,esc,fm,fmDate,fmIn,fromHsl,hexOk,norm,num,numDec,parseDMY,pd,safeColor,toDMY,todayS,uid} from './util.js';
 import {loanForm,syncLoanForm} from './views/assets.js';
@@ -115,7 +115,7 @@ document.addEventListener('click',e=>{
  case'del':{
   if(b.dataset.armed!=='1'){b.dataset.armed='1';const n=b.dataset.k==='card'?state.tx.filter(t=>t.source===b.dataset.id&&(t.type==='expense'||(t.type==='payment'&&!t.acct))).length:0;
    b.textContent=n?`Karttaki ${n} harcama da silinir (hesaptan yapılan ödemeler kalır). Tekrar dokun`:'Silmek için tekrar dokun';return}
-  const k=b.dataset.k,id=b.dataset.id;
+  const k=b.dataset.k,id=b.dataset.id;const before=structuredClone(state);
   if(k==='tx'){const t=state.tx.find(x=>x.id===id);if(t&&t.type==='transfer')revertTransfer(t);state.tx=state.tx.filter(x=>x.id!==id)}
   if(k==='card'){const gone=cardOf(id);const deps=state.cards.filter(c=>c.shareWith===id);
    /* ortak limit: ilk bağlı kart yeni ana kart olur, diğerleri ona bağlanır; limit katlanmaz */
@@ -129,7 +129,8 @@ document.addEventListener('click',e=>{
   if(k==='rec')state.recurring=state.recurring.filter(x=>x.id!==id);
   if(k==='loan')state.loans=state.loans.filter(x=>x.id!==id);
   if(k==='goal')state.goals=state.goals.filter(x=>x.id!==id);
-  closeSheet();commit(k==='watch'?'Takipten çıkarıldı':'Silindi');if(k==='watch'||k==='asset'||k==='pos')pxChanged();break}
+  const px=k==='watch'||k==='asset'||k==='pos';closeSheet();commit();if(px)pxChanged();
+  undoToast(k==='watch'?'Takipten çıkarıldı':'Silindi',()=>{set_state(before);commit('Geri alındı');if(px)pxChanged()});break}
  }
 });
 document.addEventListener('change',e=>{
