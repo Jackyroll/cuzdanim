@@ -62,7 +62,8 @@ Eski cihazda **Şifreli yedek indir**. Dosyayı (`.cuzdan`) yeni cihaza aktar (b
 |---|---|
 | **Sunucu** | Yok. Uygulama statik dosyalardan oluşur, verin hiçbir sunucuya gönderilmez. |
 | **Saklama** | Tarayıcının IndexedDB deposunda, şifreli. Açık metin hiçbir yere yazılmaz. |
-| **Şifreleme** | Ana şifreden PBKDF2-SHA256 (600.000 tekrar, 16 bayt rastgele tuz) ile 256 bitlik AES-GCM anahtarı türetilir. Her kayıtta yeni, rastgele 12 baytlık IV kullanılır. Anahtar yalnızca uygulama açıkken bellekte durur ve dışa aktarılamaz. |
+| **Şifreleme** | Veriyi rastgele 256 bitlik bir veri anahtarı AES-GCM ile şifreler. Bu anahtar ana şifreden PBKDF2-SHA256 (600.000 tekrar, 16 bayt rastgele tuz) ile türetilen anahtarla kilitlenir. Her kayıtta yeni, rastgele 12 baytlık IV kullanılır. Anahtarlar yalnızca uygulama açıkken bellekte durur. |
+| **Parmak izi / Face ID** | İsteğe bağlı. Cihazın passkey’i (WebAuthn, PRF uzantısı) her doğrulamada aynı gizli değeri üretir; veri anahtarı bu değerden türetilen ikinci bir kilitle de saklanır. Passkey cihazın güvenli donanımında kalır, uygulama görmez. Ana şifre her zaman çalışır; yedek dosyaları yalnız ana şifreyle açılır. Desteklemeyen cihazda seçenek görünmez. |
 | **Kilit** | Belirlediğin süre (varsayılan 5 dakika) işlem yapılmazsa ya da uygulama arka planda bu süreyi aşarsa kendiliğinden kilitlenir. Kilitlenince sayfa yeniden yüklenir, çözülmüş veri bellekte kalmaz. |
 | **Tek pencere** | Kasa aynı anda yalnız bir pencerede açılır (Web Locks). Kayıtta sürüm denetimi var: başka bir pencere kasayı değiştirdiyse eski veri yenisinin üstüne yazılmaz, uygulama kilitlenir. |
 | **Ana şifre** | En az 10 karakter; takım, şehir, klavye dizisi, yıl gibi yaygın kalıplar reddedilir. Parola yöneticileri şifreyi kaydedip doldurabilir. |

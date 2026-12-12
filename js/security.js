@@ -1,3 +1,4 @@
+import {settingsSheet} from './views/settings.js';
 /* Kilit ekranı, kasa kurulumu, tek pencere kilidi, otomatik kilit, şifre değiştirme, şifreli yedek ve silme akışları.
    Kripto ve depolama işleri vault.js'te; burası yalnızca kullanıcı arayüzü ve akış. */
 import * as V from './vault.js';
@@ -35,9 +36,12 @@ function welcome(){pendingData=null;screen(createForm('Kartların, taksitlerin, 
  <div class="lock-alt"><label class="btn sec filebtn">Yedekten geri yükle<input type="file" id="lk-file" accept=".cuzdan,.json,.txt,application/json,text/plain"></label>
   <button class="link" type="button" data-lk="demo">Önce örnek verilerle dene ›</button></div>`)}
 function createFor(data,intro){pendingData=data;screen(createForm(esc(intro))+`<button class="link" type="button" data-lk="welcome">‹ Geri</button>`)}
-function unlockScreen(){let msg='';try{msg=sessionStorage.getItem(MSG_KEY)||'';sessionStorage.removeItem(MSG_KEY)}catch(e){/* yok */}
+/* kilit ekranı: parmak izi kilidi kuruluysa ve cihaz destekliyorsa önce o düğme */
+async function unlockScreen(){let bio=false;try{const info=await V.vaultInfo();bio=info.bio&&await V.bioSupported()}catch(e){/* şifreyle devam */}
+ let msg='';try{msg=sessionStorage.getItem(MSG_KEY)||'';sessionStorage.removeItem(MSG_KEY)}catch(e){/* yok */}
  screen(`${msg?`<p class="disclaimer" style="text-align:left">${esc(msg)}</p>`:''}<p class="lead">Kasan kilitli. Açmak için ana şifreni gir.</p>
- <form id="lk-unlock" class="stack" novalidate>${userField}${pwField('pw','Ana şifre','current-password')}${errBox}<button class="btn" type="submit">Kilidi aç</button></form>
+ ${bio?'<button class="btn" type="button" data-lk="bio">Parmak izi / Face ID ile aç</button><p class="small muted" style="margin:0">ya da ana şifrenle aç</p>':''}
+ <form id="lk-unlock" class="stack" novalidate>${userField}${pwField('pw','Ana şifre','current-password')}${errBox}<button class="${bio?'btn sec':'btn'}" type="submit">Kilidi aç</button></form>
  <button class="link" type="button" data-lk="forgot">Şifremi unuttum</button>`)}
 function backupPassword(){screen(`<p class="lead">Bu yedek şifreli. Yedeği aldığın zamanki ana şifreni gir.</p>
  <form id="lk-bkpw" class="stack" novalidate>${userField}${pwField('pw','Yedeğin şifresi','current-password')}${errBox}<button class="btn" type="submit">Yedeği aç</button></form>
@@ -54,7 +58,7 @@ export async function boot(){
  if(!(globalThis.crypto&&crypto.subtle&&window.indexedDB)){screen(`<p class="lead">Bu tarayıcı şifreleme için gereken özellikleri sunmuyor. Uygulamayı güncel bir tarayıcıda ve https adresinden aç.</p>`);return}
  let has;try{has=await V.hasVault()}
  catch(e){screen(`<p class="lead">Kasa okunamadı: tarayıcı depolamasına şu an erişilemiyor. Verilerin silinmedi.</p><p class="small muted" style="margin:0">${esc(e&&e.message||String(e))}</p><button class="btn" type="button" data-lk="retry">Yeniden dene</button>`);return}
- has?unlockScreen():welcome()}
+ V.bioSupported();has?unlockScreen():welcome()}
 
 function enter(data){leave();startApp(data)}
 
@@ -85,6 +89,8 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!f.id||!f.id.st
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-lk]');if(!b)return;const k=b.dataset.lk;
  if(k==='pwshow'){const i=b.parentElement.querySelector('input');const show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'gizle':'göster';b.setAttribute('aria-pressed',String(show));b.setAttribute('aria-label',show?'Şifreyi gizle':'Şifreyi göster');return}
+ if(k==='bio'){if(!(await acquireTab()))return otherTab();b.disabled=true;const t=b.textContent;b.textContent='Doğrulanıyor…';
+  try{enter(await V.unlockBio())}catch(x){b.disabled=false;b.textContent=t;toast(bioError(x,'Parmak izi kilidi açılamadı; şifrenle aç ve Ayarlar’dan yeniden kur.'))}return}
  if(k==='demo'){leave();startApp(sampleState());toast('Deneme modu: hiçbir şey kaydedilmez')}
  if(k==='welcome')welcome();if(k==='unlock')unlockScreen();if(k==='forgot')forgot();if(k==='retry')boot();
  if(k==='leaveDemo')location.reload();
@@ -153,6 +159,8 @@ export function wipeDataSheet(){openSheet('Tüm verileri sil',`<form id="sa-wipe
  <button class="btn danger" type="submit">Verileri sil</button></form>`)}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-sa]');if(!b)return;const k=b.dataset.sa;
  if(k==='close')closeSheet();
+ if(k==='bioOn'){b.disabled=true;try{await V.enableBio(state);commit('Parmak izi / Face ID ile açma kuruldu');settingsSheet()}catch(x){b.disabled=false;toast(bioError(x,'Kurulamadı'))}}
+ if(k==='bioOff'){try{await V.disableBio(state);commit('Parmak izi ile açma kapatıldı; ana şifrenle açarsın');settingsSheet()}catch(x){toast('Kapatılamadı: '+(x.message||x))}}
  if(k==='wipeSheet')wipeDataSheet();
  if(k==='restore'&&pendingRestore){const d=pendingRestore;const bk=document.getElementById('sa-bkfirst');
   if(bk&&bk.checked&&!(await exportBackup({quiet:true}))){toast('Önce yedek alınamadı; geri yükleme yapılmadı');return}
@@ -165,3 +173,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['sa-pw','sa-b
  if(f.id==='sa-wipe'){if(String(d.c||'').trim().toLocaleUpperCase('tr')!=='SİL')return err(f,'Onay için SİL yaz.');
   if(d.bk&&!(await exportBackup({quiet:true})))return err(f,'Yedek alınamadı; veriler silinmedi. Yedeksiz silmek için kutucuğu kaldır.');
   const s=freshState();s.settings.lastExport=state.settings.lastExport;set_state(s);closeSheet();commit('Tüm veriler silindi')}},true);
+
+/* WebAuthn hata mesajları */
+function bioError(x,fallback){if(!x)return fallback;if(x.name==='NotAllowedError')return'Doğrulama iptal edildi ya da süresi doldu';
+ if(x.name==='BioUnavailable')return x.message;if(x.name==='SecurityError')return'Bu adreste parmak izi kullanılamıyor (https gerekir)';return fallback}

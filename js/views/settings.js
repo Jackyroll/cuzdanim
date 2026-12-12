@@ -1,4 +1,4 @@
-import {isOpen} from '../vault.js';
+import {bioAvailable,bioEnabled,isOpen} from '../vault.js';
 import {ACCENTS,BGS,RATES_AT,RULES_AT,SPREAD_DEF} from '../config.js';
 import {rules} from '../finance/cards.js';
 import {feeOf} from '../finance/positions.js';
@@ -32,7 +32,9 @@ export function settingsSheet(){const s=state.settings;const sc=$('.sheet')?.scr
  openSheet('Ayarlar',`<div class="stack">
  ${sec('security','Güvenlik',`<p class="hint" style="margin:0">Verilerin bu cihazda ana şifrenle şifrelenmiş olarak durur. Şifren hiçbir yere gönderilmez ve kaydedilmez; unutursan veriler kurtarılamaz.</p>
  <label class="field"><span>Otomatik kilit</span><select id="s-lock">${[1,5,15,30,60].map(n=>opt(n,n+' dakika işlem yapılmazsa',(+s.lockMin||5)===n)).join('')}</select></label>
- <div class="btnrow"><button class="btn sec" data-a="lockNow">Şimdi kilitle</button><button class="btn sec" data-a="pwForm">Ana şifreyi değiştir</button></div>`)}
+ <div class="btnrow"><button class="btn sec" data-a="lockNow">Şimdi kilitle</button><button class="btn sec" data-a="pwForm">Ana şifreyi değiştir</button></div>
+ ${isOpen()&&bioAvailable()?`<div class="field"><span>Parmak izi / Face ID</span><div class="note" style="padding:0"><span>${bioEnabled()?'Açık: kasayı parmak izin ya da yüzünle açabilirsin. Ana şifren yine çalışır; yedek dosyaları ana şifreyle açılır.':'Kasayı her seferinde ana şifre yazmadan, telefonun parmak izi ya da yüz tanımasıyla aç. Ana şifren yedek yol olarak kalır.'}</span>
+  <button class="btn sec" data-sa="${bioEnabled()?'bioOff':'bioOn'}">${bioEnabled()?'Parmak izi ile açmayı kapat':'Parmak izi / Face ID ile açmayı kur'}</button></div></div>`:''}`)}
  ${sec('data','Yedek ve veri',`<div class="field"><span>Şifreli yedek</span><div class="note" style="padding:0">
   <span>Yedek dosyası da ana şifrenle şifrelenir; açmak için aynı şifre gerekir. Dosyayı bulutuna ya da e-postana koyabilirsin, şifren olmadan okunamaz.</span>
   <span class="small">${s.lastExport?`Son yedek: ${fmTime(s.lastExport)}`:'Henüz yedek almadın.'}</span>
