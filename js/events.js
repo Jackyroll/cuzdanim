@@ -14,7 +14,7 @@ import {closeSheet,delBtn,openSheet,sheetClosedAt,toast} from './ui/components.j
 import {applyTheme,setColor} from './ui/theme.js';
 import {$,NF,esc,fm,fmDate,fmIn,fromHsl,hexOk,norm,num,numDec,parseDMY,pd,safeColor,toDMY,todayS,uid} from './util.js';
 import {loanForm,syncLoanForm} from './views/assets.js';
-import {assetForm,cardDueHint,cardForm,formMode,payHelp,readAsset,rememberTx,syncForm,syncInst,txForm} from './views/forms.js';
+import {applyQuick,assetForm,cardDueHint,cardForm,formMode,payHelp,readAsset,rememberTx,syncForm,syncInst,toggleVoice,txForm} from './views/forms.js';
 import {goalForm} from './views/plan.js';
 import {recForm,subForm} from './views/regular.js';
 import {legacySheet,openSecs,settingsSheet} from './views/settings.js';
@@ -35,6 +35,8 @@ document.addEventListener('click',e=>{
  case'addSalary':recForm(null,{catId:'maas'});break;
  case'onboardDone':state.settings.onboardDone=true;commit();break;
  case'linkRec':{for(const r of state.recurring)if(!r.acct)r.acct=b.dataset.id;closeSheet();commit('Düzenli gelir hesaba bağlandı');break}
+ case'voice':toggleVoice();break;
+ case'voiceAdd':txForm(null,{});setTimeout(toggleVoice,150);break;
  case'payAmt':{const a=$('#tx-amount');if(a){a.value=fmIn(+b.dataset.v);a.dispatchEvent(new Event('input',{bubbles:true}))}break}
  case'add':if(Date.now()-sheetClosedAt()<400)break;txForm(null,ui.view==='cards'&&ui.card&&cardOf(ui.card)?{source:ui.card}:{});break;
  case'addAsset':txForm(null,{type:'income',kind:'a:vadesiz'});break;
@@ -180,7 +182,9 @@ document.addEventListener('input',e=>{const t=e.target;
  if((t.name==='qty'||t.name==='price')&&t.form&&t.form.elements.namedItem('price')){const f=t.form,val=f.elements.namedItem('value');const q=numDec(f.elements.namedItem('qty').value),p=num(f.elements.namedItem('price').value);if(q&&p&&val)val.value=fmIn(Math.round(q*p*100)/100)}
 });
 document.addEventListener('focusout',e=>{const t=e.target;if(t.hasAttribute&&t.hasAttribute('data-date')&&t.value&&!parseDMY(t.value))toast('Tarihi gg/aa/yyyy biçiminde gir')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').innerHTML)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').innerHTML)closeSheet();
+ /* hızlı kayıt kutusunda Enter: cümleyi ayrıştırıp formu doldur */
+ if(e.key==='Enter'&&e.target.id==='q-text'){e.preventDefault();applyQuick(e.target.value)}});
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target;const d=Object.fromEntries(new FormData(f));const id=f.dataset.id;
  if(f.id==='fTx'){const mode=formMode(f);

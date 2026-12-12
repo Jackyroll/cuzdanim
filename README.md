@@ -14,6 +14,7 @@ Hesap açmazsın, hiçbir bankaya bağlanmazsın. Verilerin yalnızca kendi ciha
   - Her kartta sıradaki ödeme (tarih, tutar, asgari), son ödemeye 3 gün kala hatırlatma, ödeme formunda hazır tutarlar.
   - Asgari ödeme limite göre hesaplanır; aynı limiti paylaşan kartlar için ortak limit seçeneği var.
 - **Kredi notu önerisi:** toplam limitin yüzde kaçının dolu olduğunu gösterir. %30'un üstündeysen altına inmek için ne kadar borç kapatman gerektiğini söyler.
+- **Sesle ya da tek cümleyle kayıt:** "324 lira kahve, Bonus'tan, Kadıköy'de" dersin ya da yazarsın; tutar, açıklama, kategori, kart, konum, tarih ("dün") ve taksit ("6 taksit") ayrılıp form doldurulur, sen kontrol edip kaydedersin. Cümle cihazda ayrıştırılır; sesi yazıya çevirmeyi telefonun kendi tanıma hizmeti (Android'de Google, iPhone'da Apple) yapar.
 - **Gelir ve giderler:**
   - Kategoriler, konum etiketi ve tek dokunuşla iade (taksitli alımda kalan taksitler iptal olur).
   - Daha önce yazdığın bir açıklamayı girince kategori ve kart kendiliğinden seçilir.
@@ -130,6 +131,7 @@ js/store.js           uygulama durumu, şema göçü (migrate), kaydetme
 js/config.js          sabitler: kategoriler, varlık türleri, oranlar ve yasal kurallar
 js/util.js            biçimlendirme, tarih ve renk yardımcıları (bağımlılığı yok)
 js/prices.js          canlı fiyat kaynakları
+js/quick.js           sesli / tek cümlelik kaydın Türkçe ayrıştırıcısı (DOM'suz, test edilir)
 js/notify.js          bildirim altyapısı
 js/app.js             render ve commit döngüsü
 js/events.js          tıklama, form ve giriş olayları (olay delegasyonu)

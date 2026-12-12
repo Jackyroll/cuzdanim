@@ -1,7 +1,7 @@
 /* Çevrimdışı çalışma: uygulama dosyaları önce ağdan istenir, ağ yoksa önbellekten verilir.
    Böylece çevrimiçiyken her zaman son sürüm gelir, çevrimdışıyken son açılan sürüm çalışır.
    Fiyat istekleri (başka alan adları) hiç önbelleğe alınmaz. Kullanıcı verisi burada değil, şifreli olarak IndexedDB'de durur. */
-const CACHE='cuzdanim-v3';
+const CACHE='cuzdanim-v4';
 const NET_TIMEOUT=3000;
 /* tüm uygulama dosyaları: ilk ziyaretten sonra çevrimdışı açılabilsin (npm run check bu listeyi denetler) */
 const SHELL=[
@@ -26,6 +26,7 @@ const SHELL=[
  './js/main.js',
  './js/notify.js',
  './js/prices.js',
+ './js/quick.js',
  './js/sample.js',
  './js/security.js',
  './js/store.js',

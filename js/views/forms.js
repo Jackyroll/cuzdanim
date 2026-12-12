@@ -1,3 +1,4 @@
+import {parseEntry} from '../quick.js';
 import {ASSET_TYPES,AUTOK,AUTO_TYPES,CARD_COLORS,GOLD_NAMES,assetKey,assetType,cleanSym,normSym,wkind} from '../config.js';
 import {cardDebt,charges,dueOf,nextPayment,paymentTarget,stmtIdx,trackStart} from '../finance/cards.js';
 import {acctList,acctOf,cardOf,isAcct} from '../finance/ledger.js';
@@ -5,7 +6,7 @@ import {rateOf} from '../finance/real.js';
 import {recName,subFor} from '../finance/recurring.js';
 import {state} from '../store.js';
 import {dateField,delBtn,openSheet,opt,toast,val} from '../ui/components.js';
-import {$,NF,TODAY,esc,fm,fmDate,fmIn,fmMonthName,num,numDec,parseDMY,safeColor,todayS} from '../util.js';
+import {$,NF,TODAY,esc,fm,fmDate,fmIn,fmMonthName,ic,num,numDec,parseDMY,safeColor,toDMY,todayS} from '../util.js';
 import {tradesHTML} from './assets.js';
 import {instSelect,resolveInst} from './watch.js';
 
@@ -26,6 +27,7 @@ export function txForm(id,preset={}){
  let refundInfo='';if(isExp&&t.refund){const k=cardOf(t.source);const rc=k?charges(k).find(c=>c.refund&&c.t===t):null;refundInfo=`İade edildi · ${fmDate(t.refund.date)}${rc?` · ${fm(-rc.amt)} ekstreye alacak yazıldı${rc.cancelled?`, kalan ${rc.cancelled} taksit iptal edildi`:''}`:''}`}
  openSheet(id?'Hareketi düzenle':'Yeni kayıt',`${isExp?`<div class="stack" style="gap:8px;margin-bottom:14px">${t.refund?`<div class="banner" style="background:color-mix(in srgb,var(--good) 13%,var(--surface))"><span>${esc(refundInfo)}</span></div>`:''}<div class="txacts">${t.refund?`<button type="button" class="btn sec" data-a="unrefund" data-id="${esc(id)}">İadeyi geri al</button>`:`<button type="button" class="btn sec" data-a="refund" data-id="${esc(id)}">↩ İade et</button>`}${sub?`<button type="button" class="btn sec" data-a="subForm" data-id="${esc(sub.id)}">↻ Abonelik: ${esc(sub.name)}</button>`:`<button type="button" class="btn sec" data-a="markSub" data-id="${esc(id)}">↻ Abonelik olarak ekle</button>`}</div></div>`:''}
  ${rec?`<div class="banner" style="margin-bottom:14px"><span>Bu kayıt “${esc(recName(rec))}” düzenli gelirinden geldi.</span><button data-a="recForm" data-id="${esc(rec.id)}">Düzenle</button></div>`:''}
+ ${id?'':quickBar()}
  <form id="fTx" data-id="${esc(id||'')}" novalidate>
  <div class="seg" role="radiogroup" aria-label="Kayıt türü">${types.map(([k,l])=>`<label><input type="radio" name="type" value="${k}" ${t.type===k?'checked':''}><span>${l}</span></label>`).join('')}</div>
  <label class="field" data-show="income asset assetcash"><span>Tür</span><select id="tx-kind" name="kind"><optgroup label="Gelir">${state.incomeCats.map(c=>opt(c.id,c.name,c.id===kind)).join('')}</optgroup>${id?'':`<optgroup label="Varlık ekle">${ASSET_TYPES.map(a=>opt('a:'+a.id,a.name,'a:'+a.id===kind)).join('')}</optgroup>`}</select></label>
@@ -166,3 +168,37 @@ export function cardForm(id){const c=cardOf(id)||{name:'',bank:'',last4:'',limit
 /* kart formunda sıradaki son ödeme gününü canlı göster (kesim günü ve gün farkından) */
 export function cardDueHint(f){const h=f&&f.querySelector('#c-duehint');if(!h)return;const c={cutDay:+f.elements.cutDay.value||1,dueOffset:+f.elements.dueOffset.value||10};
  const open=stmtIdx(c,todayS);const d=dueOf(c,open-1)>=TODAY?dueOf(c,open-1):dueOf(c,open);h.textContent=`Sıradaki son ödeme günü: ${fmDate(d)}`}
+
+/* ---------- hızlı kayıt: "324 lira kahve, Bonus'tan, Kadıköy'de" ----------
+   Cümle cihazda ayrıştırılır (quick.js) ve formu doldurur; kullanıcı kontrol edip Ekle'ye basar. */
+export const voiceSupported=()=>typeof window!=='undefined'&&!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+function quickBar(){return`<div class="quick"><input id="q-text" autocomplete="off" enterkeyhint="go" placeholder="Söyle ya da yaz: 324 lira kahve Bonus'tan" aria-label="Hızlı kayıt cümlesi">
+ <button type="button" class="iconbtn mic" data-a="voice" aria-label="Sesle söyle" aria-pressed="false">${ic('mic',2)}</button></div><p class="hint" id="q-heard" hidden></p>`}
+export function applyQuick(text){const f=$('#fTx');if(!f||!String(text||'').trim())return;const r=parseEntry(text);
+ const radio=f.querySelector(`[name=type][value="${r.type}"]`);if(radio)radio.checked=true;
+ if(r.type==='income'&&r.kind&&f.elements.kind)f.elements.kind.value=r.kind;
+ syncForm(f);
+ const set=(name,v)=>{const el=f.elements.namedItem(name);if(el&&v!=null&&v!=='')el.value=v};
+ if(r.amount)set('amount',fmIn(r.amount));set('desc',r.desc);set('loc',r.loc);
+ if(r.date){set('date',toDMY(r.date));const p=f.querySelector('input[data-for="tx-date"]');if(p)p.value=r.date}
+ if(r.catId)set('catId',r.catId);
+ if(r.source){if(r.type==='income'){if(r.source.startsWith('acct:'))set('acct',r.source.slice(5))}
+  else{const src=f.elements.source;if(src&&[...src.options].some(o=>o.value===r.source))src.value=r.source}}
+ if(r.inst){set('inst',String(r.inst));syncInst(f,'inst')}
+ if(r.type==='payment')payHelp(f);
+ const h=$('#q-heard');const parts=[r.amount?fm(r.amount):null,r.type==='income'?'gelir':r.type==='payment'?'kart ödemesi':null,...r.found.filter(x=>x&&x!=='tutar')].filter(Boolean);
+ if(h){h.hidden=false;h.textContent=r.amount?`Anladığım: ${parts.join(' · ')}. Doğruysa Ekle'ye bas; değilse alanları düzelt.`:'Tutarı anlayamadım; "324 lira kahve" gibi söyle ya da tutarı aşağıya yaz.'}
+ if(r.amount){const b=f.querySelector('button[type=submit]');if(b)b.focus({preventScroll:true})}}
+/* ses tanıma: telefonun kendi hizmetiyle (Android'de Google, iPhone'da Apple) yazıya çevrilir */
+let rec=null;
+export function toggleVoice(){const btn=$('#sheet [data-a="voice"]'),inp=$('#q-text');if(!inp)return;
+ if(rec){rec.stop();return}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){toast('Bu tarayıcı sesle yazmayı desteklemiyor; klavyedeki mikrofonla söyleyebilirsin');inp.focus();return}
+ rec=new SR();rec.lang='tr-TR';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+ const ph=inp.placeholder;inp.placeholder='Dinliyorum…';if(btn){btn.classList.add('on');btn.setAttribute('aria-pressed','true')}
+ let final='';
+ rec.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript;inp.value=t;if(e.results[e.results.length-1].isFinal)final=t};
+ rec.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Mikrofon izni verilmedi; tarayıcı ayarlarından izin ver':e.error==='no-speech'?'Ses duyulmadı, tekrar dene':'Ses tanınamadı, tekrar dene')};
+ rec.onend=()=>{rec=null;inp.placeholder=ph;if(btn){btn.classList.remove('on');btn.setAttribute('aria-pressed','false')}if(final||inp.value)applyQuick(final||inp.value)};
+ try{rec.start()}catch(err){rec=null;toast('Mikrofon başlatılamadı')}}

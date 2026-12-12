@@ -6,7 +6,7 @@ import {monthSpendByCat} from '../finance/loans.js';
 import {flowSeries,subMonthly,upcoming} from '../finance/recurring.js';
 import {state,ui} from '../store.js';
 import {assetItem,donut,eyeBtn,monthbar,sampleBanner,topbar,txItem} from '../ui/components.js';
-import {MASK,TODAY,esc,fm,fm0,fmDate,fmMonth,hid,mIdx,pct,rel,safeColor} from '../util.js';
+import {MASK,TODAY,esc,fm,fm0,fmDate,fmMonth,hid,ic,mIdx,pct,rel,safeColor} from '../util.js';
 import {debtsHTML} from './assets.js';
 import {upcomingRow} from './regular.js';
 import {rateStrip,tipsTeaser} from './tips.js';
@@ -22,7 +22,7 @@ export function vHome(){
  const used=T.lim?T.debt/T.lim:0;
  const r=v=>v===null||hid()?'':`<em>${pct(Math.round(v*100)/100)}</em>`;
  const rl=v=>v!=null&&!hid()?`<em class="rlh">reel ${pct(Math.round(v*10)/10)}</em>`:'';
- let h=topbar('Cüzdanım')+`<div class="stack">`+sampleBanner();
+ let h=topbar('Cüzdanım',`<button class="iconbtn" data-a="voiceAdd" aria-label="Sesle kayıt ekle">${ic('mic',1.8)}</button>`)+`<div class="stack">`+sampleBanner();
  /* başlangıç rehberi: yeni kasada ne sırayla girileceğini gösterir */
  if(isOpen()&&!state.sample&&!state.settings.onboardDone){const st=onboardingSteps(state),done=st.filter(x=>x.done).length;
   if(done<st.length)h+=`<section class="panel pad stack" style="gap:10px" aria-label="Başlangıç"><div style="display:flex;justify-content:space-between;align-items:center"><b>Başlangıç · ${done}/${st.length}</b><button class="link" data-a="onboardDone">Gizle</button></div>
