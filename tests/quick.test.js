@@ -40,7 +40,11 @@ test('"bir kahve" tutar 1 sayılmaz; rakamlı tutar seçilir',()=>{
 test('gelir ve kart ödemesi ayrılır',()=>{
  const g=P('maaşım yattı 65 bin lira');assert.deepEqual([g.type,g.amount,g.kind],['income',65000,'maas']);
  const p=P('Bonus kart borcu 2000 lira ödedim');assert.deepEqual([p.type,p.amount,p.source],['payment',2000,'b']);
- const e=P('3 buçuk bin lira market alışverişi maaş hesabından');assert.deepEqual([e.type,e.source,e.catId,e.desc],['expense','acct:m','market','Market alışveriş'])});
+ const e=P('3 buçuk bin lira market alışverişi maaş hesabından');assert.deepEqual([e.type,e.source,e.catId,e.desc],['expense','acct:m','market','Market'])});
 
 test('boş ya da tutarsız cümle formu bozmaz',()=>{
  assert.equal(P('').amount,undefined);const r=P('kahve');assert.equal(r.amount,undefined);assert.equal(r.desc,'Kahve')});
+
+test('kullanıcı cümlesi: kesmesiz konum, liralık, kart ağı adı',()=>{
+ const s2={...s,cards:[{id:'a',name:'Axess',bank:'Akbank'}]};const r=parseEntry('Kadıköyde axess troy kartımdan 320 liralık kahve alışverişi yaptım',s2,today);
+ assert.deepEqual([r.amount,r.desc,r.catId,r.source,r.loc],[320,'Kahve','kahve','a','Kadıköy'])});

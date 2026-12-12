@@ -29,9 +29,12 @@ function wordsToNumber(ws){let total=0,cur=0,any=false;
  return any?total+cur:null}
 
 /* ---------- ayrıştırma ---------- */
-const CURRENCY=new Set(['lira','tl','₺','turk']);
+/* para birimi sözcüğü ve ekli hâlleri: lira, liralık, tl, tl'lik */
+const CURRENCY=new Set(['lira','tl','₺','turk','liralik','lirali','tllik','tl\'lik','lirayi','lirasi']);
 const FILLER=new Set(['aldim','verdim','odedim','harcadim','yaptim','ettim','icin','ile','para','parasi','bir','surada','surda','orada','burada','ve','de','da','kart','karti','kartla','kartindan','karttan','kartimdan','kartimla','lirasi','lirasini','lirayi','lirayla','tutarinda','toplam','yeni','gider','harcama','odeme','odemesi','kayit','ekle','yaz','bugun','hesap','hesaptan','hesabimdan','hesabindan',
- 'gectim','gecirdim','cektim','yatti','geldi','gecti','yattii','borcu','borc','borcunu','borcuna','ekstre','ekstresi','ekstreyi','odedim','kazandim']);
+ /* kart ağı ve tür sözcükleri: kart adı değilse açıklamaya girmez */
+ 'troy','visa','mastercard','master','maestro','amex','kredi','banka','sanal',
+ 'gectim','gecirdim','cektim','kartimdan','kartindan','kartiyla','kartimla','kartla','kartimi','yatti','geldi','gecti','yattii','borcu','borc','borcunu','borcuna','ekstre','ekstresi','ekstreyi','odedim','kazandim']);
 /* kategori sözcükleri (varsayılan kategoriler; kullanıcı kategori adlarını değiştirdiyse adları da eşleşir) */
 const CAT_WORDS={market:['market','migros','bim','a101','sok','carrefour','file','macro','bakkal','manav','kasap','firin','ekmek','sut'],
  yeme:['yemek','restoran','lokanta','doner','pizza','burger','kebap','lahmacun','pide','tost','corba','balik','yemeksepeti','getir','trendyol yemek','aksam yemegi','ogle yemegi'],
@@ -44,6 +47,7 @@ const CAT_WORDS={market:['market','migros','bim','a101','sok','carrefour','file'
  saglik:['eczane','ilac','doktor','hastane','dis','saglik','vitamin'],
  abonelik:['netflix','spotify','youtube','abonelik','icloud','disney','amazon prime','chatgpt']};
 const INC_WORDS={maas:['maas','maasim'],burs:['burs','kyk'],harclik:['harclik'],ekis:['ek is','serbest','freelance'],prim:['prim','ikramiye'],emekli:['emekli'],kira:['kira geliri'],getiri:['faiz','temettu'],iade:['iade','geri odeme'],hediye:['hediye']};
+const GENERIC=new Set(['alisveris','alisverisi','alisverisini','harcamasi','odemesi','urun','sey','birsey']);
 const INCOME_HINT=/\b(yatti|geldi|gelir|aldim maas|maas yatti|kazandim)\b/;
 
 /* bir sözcük bir adla eşleşir mi? Türkçe ekleri tolere eder: "bonus'tan", "bonustan", "bonusla" → "bonus" */
@@ -82,7 +86,10 @@ export function parseEntry(text,s=state,today=TODAY){
  const cards=s.cards||[],accts=(s.assets||[]).filter(a=>a.type==='nakit'||a.type==='vadesiz');
  for(let i=0;i<words.length&&!out.source;i++){if(used.has(i))continue;const w=words[i];
   for(const c of cards){const parts=fold(c.name).split(/\s+/).filter(p=>p.length>=3&&p!=='kart'&&p!=='karti');const bank=fold(c.bank||'').split(/\s+/)[0];
-   if(parts.some(p=>wordMatches(w,p))||(c.last4&&w.startsWith(c.last4))||(bank&&bank.length>=3&&wordMatches(w,bank)&&cards.filter(x=>fold(x.bank||'').startsWith(bank)).length===1)){out.source=c.id;used.add(i);out.found.push(c.name);break}}
+   if(parts.some(p=>wordMatches(w,p))||(c.last4&&w.startsWith(c.last4))||(bank&&bank.length>=3&&wordMatches(w,bank)&&cards.filter(x=>fold(x.bank||'').startsWith(bank)).length===1)){out.source=c.id;used.add(i);
+    /* kartın adındaki diğer sözcükler ve hemen ardından gelen "kartımdan" da tüketilir */
+    for(let k=i+1;k<words.length&&k<=i+3;k++){if(parts.some(p=>wordMatches(words[k],p))||/^kart/.test(words[k]))used.add(k);else break}
+    out.found.push(c.name);break}}
   if(out.source)break;
   for(const a of accts){const parts=fold(a.name).split(/\s+/).filter(p=>p.length>=3&&!['hesap','hesabi','hesabim','vadesiz'].includes(p));if(parts.some(p=>wordMatches(w,p))){out.source='acct:'+a.id;used.add(i);out.found.push(a.name);break}}
   if(!out.source&&/^nakit/.test(w)){out.source='cash';used.add(i);out.found.push('nakit')}}
@@ -99,11 +106,14 @@ export function parseEntry(text,s=state,today=TODAY){
  /* konum: kesme işaretli ve -de/-da/-te/-ta ekli özel ad ("Kadıköy'de"); bilinen konumlar da eşleşir */
  for(let i=0;i<origWords.length&&!out.loc;i++){const ow=origWords[i];const m=/^(\p{Lu}[\p{L}\d]*)'(de|da|te|ta|deki|daki)$/u.exec(ow);
   if(m&&!cards.some(c=>wordMatches(fold(ow),fold(c.name).split(/\s+/)[0]))){out.loc=m[1];const fi=words.indexOf(fold(ow));if(fi>=0)used.add(fi);out.found.push(out.loc)}}
- if(!out.loc){const known=[...new Set((s.tx||[]).map(t=>t.loc).filter(Boolean))];for(const L of known){const f=fold(L);const idx=words.findIndex((w,i)=>!used.has(i)&&stem(w)===f.split(/\s+/)[0]&&f.length>=3);if(idx>=0){out.loc=L;used.add(idx);out.found.push(L);break}}}
+ if(!out.loc)for(let i=0;i<origWords.length&&!out.loc;i++){if(used.has(i))continue;const ow=origWords[i];const m=/^(\p{Lu}[\p{L}]{2,}?)(de|da|te|ta|deki|daki)$/u.exec(ow);
+  if(!m)continue;const base=fold(m[1]);if(KNOWN.has(base)||FILLER.has(fold(ow))||cards.some(c=>fold(c.name).split(/\s+/).includes(base)))continue;
+  out.loc=m[1];used.add(i);out.found.push(out.loc)}
+ if(!out.loc){const known=[...new Set((s.tx||[]).map(t=>t.loc).filter(Boolean))];for(const L of known){const f=fold(L);const first=f.split(/\s+/)[0];const idx=words.findIndex((w,i)=>!used.has(i)&&f.length>=3&&(stem(w)===first||(w.startsWith(first)&&/^(de|da|te|ta|deki|daki)$/.test(w.slice(first.length)))));if(idx>=0){out.loc=L;used.add(idx);out.found.push(L);break}}}
  /* açıklama: kalan anlamlı sözcükler (asıl yazımıyla) */
  const rest=[];for(let i=0;i<words.length;i++){if(used.has(i))continue;const w=words[i];if(FILLER.has(w)||CURRENCY.has(w)||FILLER.has(stem(w))||/^\d+$/.test(w))continue;/* ek atıldıysa asıl yazımdan aynı uzunlukta kes (Türkçe harfler korunur) */
   const b=baseWord(w,KNOWN),o=origWords[i]||w,os=stem(o);rest.push(b!==stem(w)?os.slice(0,b.length):os)}
- const desc=rest.join(' ').replace(/'(tan|ten|dan|den|a|e|ya|ye|la|le)$/i,'').trim();
+ const meaningful=rest.filter(x=>!GENERIC.has(fold(x)));const desc=(meaningful.length?meaningful:rest).join(' ').replace(/'(tan|ten|dan|den|a|e|ya|ye|la|le)$/i,'').trim();
  if(desc&&out.type!=='payment')out.desc=cap(desc);
  /* kategori: aynı açıklamalı son kayıt; yoksa anahtar sözcük ya da kategori adı */
  if(out.type==='expense'){const key=fold(out.desc||'');
