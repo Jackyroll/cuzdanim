@@ -1,0 +1,5 @@
+node_modules/
+*.cuzdan
+.DS_Store
+Thumbs.db
+.claude/

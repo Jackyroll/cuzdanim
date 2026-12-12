@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://api.binance.com https://api.frankfurter.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Kartlar, taksitler, harcamalar ve birikimler için sunucusuz, verisi cihazda şifreli kalan kişisel finans uygulaması.">
+<meta name="theme-color" content="#0F6E6A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Cüzdanım</title>
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<div id="lock" class="lock" hidden></div>
+<div class="wrap" id="app"></div>
+<nav class="nav" aria-label="Ana menü"><div class="in" id="nav"></div></nav>
+<div id="sheet"></div>
+<div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<noscript><p style="padding:24px">Cüzdanım’ı kullanmak için JavaScript’i aç.</p></noscript>
+</body>
+</html>

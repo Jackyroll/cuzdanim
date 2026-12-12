@@ -1,0 +1,20 @@
+{
+  "name": "cuzdanim",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Verileri cihazda şifreli kalan, sunucusuz kişisel finans uygulaması",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "npx --yes http-server@14.1.1 . -p 8080 -c-1",
+    "lint": "eslint js tests",
+    "test": "node --test",
+    "check": "node scripts/importcheck.mjs js && node scripts/initcheck.mjs js && node scripts/swcheck.mjs && eslint js tests sw.js"
+  },
+  "devDependencies": {
+    "acorn": "^8.14.0",
+    "acorn-walk": "^8.3.4",
+    "eslint": "9.17.0",
+    "globals": "15.14.0"
+  }
+}
