@@ -16,7 +16,8 @@ let pendingRestore=null;/* uygulama açıkken geri yüklenecek yedek */
 let pendingEnv=null;    /* şifresi sorulan yedek zarfı */
 
 function screen(html){document.body.classList.add('locked');const r=root();r.hidden=false;
- r.innerHTML=`<main class="lock-in">${LOGO}<h1>Cüzdanım</h1>${html}</main>`;const i=r.querySelector('input:not([type=checkbox]):not([type=file]):not([hidden])');if(i)setTimeout(()=>i.focus(),50)}
+ r.innerHTML=`<main class="lock-in">${LOGO}<h1>Cüzdanım</h1>${html}</main>`;/* parmak izi isteği gelecekse şifre kutusu seçilmez (klavye isteğin arkasında açılmasın) */
+ const i=r.querySelector('input:not([type=checkbox]):not([type=file]):not([hidden])');if(i&&!r.querySelector('[data-lk="bio"]'))setTimeout(()=>i.focus(),50)}
 function leave(){document.body.classList.remove('locked');const r=root();r.hidden=true;r.innerHTML=''}
 const meter=`<div class="pwmeter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>`;
 const RULE=`En az ${V.MIN_PASSWORD} karakter. Aklında kalacak birkaç ilgisiz kelimeyi birleştirmek (aralarına rakam ya da işaret koyarak) uzun ve güçlü bir şifre olur.`;
@@ -39,10 +40,11 @@ function createFor(data,intro){pendingData=data;screen(createForm(esc(intro))+`<
 /* kilit ekranı: parmak izi kilidi kuruluysa ve cihaz destekliyorsa önce o düğme */
 async function unlockScreen(){let bio=false;try{const info=await V.vaultInfo();bio=info.bio&&await V.bioSupported()}catch(e){/* şifreyle devam */}
  let msg='';try{msg=sessionStorage.getItem(MSG_KEY)||'';sessionStorage.removeItem(MSG_KEY)}catch(e){/* yok */}
- screen(`${msg?`<p class="disclaimer" style="text-align:left">${esc(msg)}</p>`:''}<p class="lead">Kasan kilitli. Açmak için ana şifreni gir.</p>
+ screen(`${msg?`<p class="disclaimer" style="text-align:left">${esc(msg)}</p>`:''}<p class="lead">${bio?'Kasan kilitli. Parmak izin ya da yüzünle aç.':'Kasan kilitli. Açmak için ana şifreni gir.'}</p>
  ${bio?'<button class="btn" type="button" data-lk="bio">Parmak izi / Face ID ile aç</button><p class="small muted" style="margin:0">ya da ana şifrenle aç</p>':''}
  <form id="lk-unlock" class="stack" novalidate>${userField}${pwField('pw','Ana şifre','current-password')}${errBox}<button class="${bio?'btn sec':'btn'}" type="submit">Kilidi aç</button></form>
- <button class="link" type="button" data-lk="forgot">Şifremi unuttum</button>`)}
+ <button class="link" type="button" data-lk="forgot">Şifremi unuttum</button>`);
+ if(bio)autoBio()}
 function backupPassword(){screen(`<p class="lead">Bu yedek şifreli. Yedeği aldığın zamanki ana şifreni gir.</p>
  <form id="lk-bkpw" class="stack" novalidate>${userField}${pwField('pw','Yedeğin şifresi','current-password')}${errBox}<button class="btn" type="submit">Yedeği aç</button></form>
  <button class="link" type="button" data-lk="welcome">‹ Geri</button>`)}
@@ -89,8 +91,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!f.id||!f.id.st
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-lk]');if(!b)return;const k=b.dataset.lk;
  if(k==='pwshow'){const i=b.parentElement.querySelector('input');const show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'gizle':'göster';b.setAttribute('aria-pressed',String(show));b.setAttribute('aria-label',show?'Şifreyi gizle':'Şifreyi göster');return}
- if(k==='bio'){if(!(await acquireTab()))return otherTab();b.disabled=true;const t=b.textContent;b.textContent='Doğrulanıyor…';
-  try{enter(await V.unlockBio())}catch(x){b.disabled=false;b.textContent=t;toast(bioError(x,'Parmak izi kilidi açılamadı; şifrenle aç ve Ayarlar’dan yeniden kur.'))}return}
+ if(k==='bio'){bioUnlock(b,false);return}
  if(k==='demo'){leave();startApp(sampleState());toast('Deneme modu: hiçbir şey kaydedilmez')}
  if(k==='welcome')welcome();if(k==='unlock')unlockScreen();if(k==='forgot')forgot();if(k==='retry')boot();
  if(k==='leaveDemo')location.reload();
@@ -175,5 +176,15 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['sa-pw','sa-b
   const s=freshState();s.settings.lastExport=state.settings.lastExport;set_state(s);closeSheet();commit('Tüm veriler silindi')}},true);
 
 /* WebAuthn hata mesajları */
+/* parmak izi ile açma; auto: kilit ekranı açılınca kendiliğinden (iptal edilirse sessizce düğmeye bırakır) */
+let bioBusy=false;
+async function bioUnlock(b,auto){if(bioBusy)return;if(!(await acquireTab()))return otherTab();bioBusy=true;const t=b.textContent;b.disabled=true;b.textContent='Doğrulanıyor…';
+ try{enter(await V.unlockBio())}
+ catch(x){b.disabled=false;b.textContent=t;if(!(auto&&x&&x.name==='NotAllowedError'))toast(bioError(x,'Parmak izi kilidi açılamadı; şifrenle aç ve Ayarlar’dan yeniden kur.'))}
+ finally{bioBusy=false}}
+/* sayfa görünür ve odaktayken bir kez kendiliğinden sor; arka plandaysa ekrana dönünce sor */
+let autoBioDone=false;
+function autoBio(){if(autoBioDone)return;const go=()=>{if(autoBioDone||document.visibilityState!=='visible')return;const b=root().querySelector('[data-lk="bio"]');if(!b)return;autoBioDone=true;document.removeEventListener('visibilitychange',go);bioUnlock(b,true)};
+ if(document.visibilityState==='visible')setTimeout(go,200);else document.addEventListener('visibilitychange',go)}
 function bioError(x,fallback){if(!x)return fallback;if(x.name==='NotAllowedError')return'Doğrulama iptal edildi ya da süresi doldu';
  if(x.name==='BioUnavailable')return x.message;if(x.name==='SecurityError')return'Bu adreste parmak izi kullanılamıyor (https gerekir)';return fallback}
