@@ -26,18 +26,22 @@ export function acctFlow(a){let v=0;
   else if((t.type==='payment'||t.type==='loanpay')&&after(a,t.date,t.ts))v-=+t.amount||0;
   else if(t.type==='expense'&&t.source==='cash'){if(after(a,t.date,t.ts))v-=txTotal(t);
    /* eski iade kayıtlarında ts yok: bakiye girildikten sonra yapılmış say */
-   if(t.refund&&after(a,t.refund.date,t.refund.ts||Number.MAX_SAFE_INTEGER))v+=txTotal(t)}}
+   if(t.refund&&after(a,t.refund.date,t.refund.ts||Number.MAX_SAFE_INTEGER))v+=refundPart(t)||txTotal(t)}}
  return v}
 export function recalcBalances(){for(const a of state.assets)if(isAcct(a)){if(a.base==null){a.base=+a.value||0;a.baseDate=todayS;a.baseTs=Date.now()}a.value=Math.round((a.base+acctFlow(a))*100)/100}if(typeof recalcDeposits==='function')recalcDeposits()}
 export function setBalance(a,v){a.base=+v||0;a.baseDate=todayS;a.baseTs=Date.now();a.value=a.base}
 export function srcName(t){const k=cardOf(t.source);if(k)return k.name;const a=acctOf(t.acct);return a?a.name:'Nakit'}
 /* taksitli toplam (vade farkı dahil) ya da peşin tutar */
 export const txTotal=t=>t.type==='expense'&&+t.total>0?+t.total:+t.amount||0;
+/* iade: t.refund={date,ts[,amount]}. amount yoksa ya da tutarın tamamıysa tam iade; daha azsa kısmi iade (taksitler sürer, iade tutarı alacak yazılır) */
+export const refundPart=t=>{const a=t&&t.refund?+t.refund.amount:0;return a>0&&a<txTotal(t)-0.004?a:0};
+export const fullRefund=t=>!!(t&&t.refund)&&!refundPart(t);
+export const netTotal=t=>fullRefund(t)?0:txTotal(t)-refundPart(t);
 /* harcamaların aylara dağılımı (taksitler ayrı aylara); veri değişene kadar hafızada */
 export const portions=memo(computePortions);
 /* bir ayın gideri (tek tanım: taksit payı ve vade farkı dahil, iade edilenler hariç); ana ekran, Hareketler ve ortalamalar bunu kullanır */
 export function monthSpend(m){let total=0,carried=0;for(const p of portions())if(p.m===m){total+=p.amt;if(p.k>0)carried+=p.amt}return{total,carried}}
-function computePortions(){const out=[];for(const t of state.tx){if(t.type!=='expense'||t.refund)continue;const n=Math.max(1,+t.inst||1);const b=mIdx(t.date);const per=txTotal(t)/n;for(let k=0;k<n;k++)out.push({t,k,n,amt:per,m:b+k})}return out}
+function computePortions(){const out=[];for(const t of state.tx){if(t.type!=='expense'||fullRefund(t))continue;const n=Math.max(1,+t.inst||1);const b=mIdx(t.date);const per=netTotal(t)/n;for(let k=0;k<n;k++)out.push({t,k,n,amt:per,m:b+k})}return out}
 export function assetRet(a){return a.cost>0&&!a.pricePending&&assetType(a.type).group!=='cash'?(a.value-a.cost)/a.cost*100:null}
 export function totals(){
  const g={cash:{v:0,c:0},ppf:{v:0,c:0},invest:{v:0,c:0}};

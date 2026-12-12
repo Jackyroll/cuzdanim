@@ -1,7 +1,7 @@
 import {parseEntry} from '../quick.js';
 import {ASSET_TYPES,AUTOK,AUTO_TYPES,CARD_COLORS,GOLD_NAMES,assetKey,assetType,cleanSym,normSym,wkind} from '../config.js';
 import {cardDebt,charges,dueOf,nextPayment,paymentTarget,stmtIdx,trackStart} from '../finance/cards.js';
-import {acctList,acctOf,cardOf,isAcct,transferTargets} from '../finance/ledger.js';
+import {acctList,acctOf,cardOf,isAcct,refundPart,transferTargets,txTotal} from '../finance/ledger.js';
 import {rateOf} from '../finance/real.js';
 import {recName,subFor} from '../finance/recurring.js';
 import {state} from '../store.js';
@@ -24,7 +24,7 @@ export function txForm(id,preset={}){
  const kind=preset.kind||(t.type==='income'?t.catId:state.incomeCats[0]?.id);
  const types=[['expense','Gider'],['income','Gelir / Varlık'],['payment','Kart ödemesi'],['transfer','Aktarım']];
  const isExp=id&&t.type==='expense';const sub=isExp?subFor(t):null;const rec=t.recId?state.recurring.find(r=>r.id===t.recId):null;
- let refundInfo='';if(isExp&&t.refund){const k=cardOf(t.source);const rc=k?charges(k).find(c=>c.refund&&c.t===t):null;refundInfo=`İade edildi · ${fmDate(t.refund.date)}${rc?` · ${fm(-rc.amt)} ekstreye alacak yazıldı${rc.cancelled?`, kalan ${rc.cancelled} taksit iptal edildi`:''}`:''}`}
+ let refundInfo='';if(isExp&&t.refund){const k=cardOf(t.source);const rc=k?charges(k).find(c=>c.refund&&c.t===t):null;const part=refundPart(t);refundInfo=`${part?`${fm(part)} kısmi iade`:'İade edildi'} · ${fmDate(t.refund.date)}${rc?` · ${fm(-rc.amt)} ekstreye alacak yazıldı${rc.cancelled?`, kalan ${rc.cancelled} taksit iptal edildi`:''}`:''}`}
  openSheet(id?'Hareketi düzenle':'Yeni kayıt',`${isExp?`<div class="stack" style="gap:8px;margin-bottom:14px">${t.refund?`<div class="banner" style="background:color-mix(in srgb,var(--good) 13%,var(--surface))"><span>${esc(refundInfo)}</span></div>`:''}<div class="txacts">${t.refund?`<button type="button" class="btn sec" data-a="unrefund" data-id="${esc(id)}">İadeyi geri al</button>`:`<button type="button" class="btn sec" data-a="refund" data-id="${esc(id)}">↩ İade et</button>`}${sub?`<button type="button" class="btn sec" data-a="subForm" data-id="${esc(sub.id)}">↻ Abonelik: ${esc(sub.name)}</button>`:`<button type="button" class="btn sec" data-a="markSub" data-id="${esc(id)}">↻ Abonelik olarak ekle</button>`}</div></div>`:''}
  ${rec?`<div class="banner" style="margin-bottom:14px"><span>Bu kayıt “${esc(recName(rec))}” düzenli gelirinden geldi.</span><button data-a="recForm" data-id="${esc(rec.id)}">Düzenle</button></div>`:''}
  ${id?'':quickBar()}
@@ -102,6 +102,13 @@ function transferFields(t){const list=transferTargets();const lbl=a=>a.name+(isA
  return`<div class="stack" data-show="transfer" style="gap:10px"><label class="field"><span>Nereden</span><select id="tx-from" name="from">${list.map(a=>opt(a.id,lbl(a),a.id===from)).join('')}</select></label>
  <label class="field"><span>Nereye</span><select id="tx-to" name="to">${list.map(a=>opt(a.id,lbl(a),a.id===to)).join('')}</select></label></div>
  <p class="hint" data-show="transfer" style="margin:0">Aktarım harcama ya da gelir sayılmaz. Fona ya da mevduata aktarınca varlığın değeri ve maliyeti artar; geri çekince azalır.</p>`}
+/* iade: tamamı ya da bir kısmı (ör. sepetten tek ürün) */
+export function refundForm(id){const t=state.tx.find(x=>x.id===id);if(!t)return;const total=txTotal(t);const n=Math.max(1,+t.inst||1);
+ openSheet('İade',`<form id="fRefund" data-id="${esc(id)}" class="stack" novalidate><p style="margin:0"><b>${esc(t.desc||'Harcama')}</b> · ${fm(total)}${n>1?` · ${n} taksit`:''}</p>
+ <label class="field"><span>İade edilen tutar (₺)</span><input name="amount" inputmode="decimal" autocomplete="off" value="${esc(fmIn(total))}"></label>
+ <p class="hint" style="margin:0">Tamamı iade edildiyse olduğu gibi bırak. Sepetten bir ürün döndüyse yalnızca o ürünün tutarını yaz.${n>1?' Tam iadede kalan taksitler iptal olur; kısmi iadede taksitler sürer, iade tutarı ekstreye alacak yazılır.':''}</p>
+ ${dateField('rf-date','date',todayS,'İade tarihi')}
+ <button class="btn" type="submit">İadeyi kaydet</button></form>`)}
 export function descOptions(mode){const type=mode==='payment'?'payment':mode==='expense'?'expense':mode==='transfer'?'transfer':'income';
  return[...new Set(state.tx.filter(x=>x.type===type).map(x=>x.desc).filter(Boolean))].slice(-60).map(d=>`<option value="${esc(d)}">`).join('')}
 /* kart ödemesinde hazır tutarlar ve ödemenin hangi ekstreye sayılacağı */

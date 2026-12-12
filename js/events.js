@@ -1,8 +1,9 @@
+import {buildIcs} from './ics.js';
 import {commit,goTo,openCardView,render} from './app.js';
 import {armLock,exportBackup,importBackupFile,importLegacyText,lockApp,pwSheet} from './security.js';
 import {RATES_AT,RULES_AT,assetKey,cleanSym,defaultRates,defaultRules,normSym,priceNum,wkind} from './config.js';
 import {charges} from './finance/cards.js';
-import {acctList,acctOf,applyTransfer,cardOf,isAcct,revertTransfer,setBalance} from './finance/ledger.js';
+import {acctList,acctOf,applyTransfer,cardOf,isAcct,revertTransfer,setBalance,txTotal} from './finance/ledger.js';
 import {checkBudgets,postLoans} from './finance/loans.js';
 import {checkAlerts} from './finance/positions.js';
 import {applyTrades} from './finance/real.js';
@@ -14,10 +15,10 @@ import {closeSheet,delBtn,openSheet,sheetClosedAt,toast,undoToast} from './ui/co
 import {applyTheme,setColor} from './ui/theme.js';
 import {$,NF,esc,fm,fmDate,fmIn,fromHsl,hexOk,norm,num,numDec,parseDMY,pd,safeColor,toDMY,todayS,uid} from './util.js';
 import {loanForm,syncLoanForm} from './views/assets.js';
-import {applyQuick,assetForm,cardDueHint,cardForm,formMode,payHelp,readAsset,rememberTx,syncForm,syncInst,toggleVoice,txForm} from './views/forms.js';
+import {applyQuick,assetForm,cardDueHint,cardForm,formMode,payHelp,readAsset,refundForm,rememberTx,syncForm,syncInst,toggleVoice,txForm} from './views/forms.js';
 import {goalForm} from './views/plan.js';
 import {recForm,subForm} from './views/regular.js';
-import {legacySheet,openSecs,settingsSheet} from './views/settings.js';
+import {icsSheet,legacySheet,openSecs,settingsSheet} from './views/settings.js';
 import {renderTxList} from './views/tx.js';
 import {addWatch,alertsSheet,posDetail,posForm,resolveInst,syncPosForm,watchDetail,watchForm} from './views/watch.js';
 
@@ -76,8 +77,7 @@ document.addEventListener('click',e=>{
  case'subForm':subForm(b.dataset.id);break;
  case'recForm':recForm(b.dataset.id);break;
  case'pickColor':setColor(b.dataset.key,b.dataset.c);break;
- case'refund':{const t=state.tx.find(x=>x.id===b.dataset.id);if(!t)break;t.refund={date:todayS,ts:Date.now()};const k=cardOf(t.source);const rc=k?charges(k).find(c=>c.refund&&c.t===t):null;
-  closeSheet();commit(rc?`İade kaydedildi: ${NF.format(-rc.amt)} ekstreye alacak yazıldı${rc.cancelled?`, ${rc.cancelled} taksit iptal edildi`:''}`:'İade kaydedildi');break}
+ case'refund':{refundForm(b.dataset.id);break}
  case'unrefund':{const t=state.tx.find(x=>x.id===b.dataset.id);if(!t)break;delete t.refund;closeSheet();commit('İade geri alındı');break}
  case'markSub':{const t=state.tx.find(x=>x.id===b.dataset.id);if(!t)break;const k=subKey(t);if(!k){toast('Önce harcamaya bir açıklama yaz');break}
   state.settings.subIgnored=state.settings.subIgnored.filter(x=>x!==k);const s=makeSub(t,false);state.subs.push(s);syncSubs();closeSheet();commit(`“${s.name}” aboneliklere eklendi`);break}
@@ -109,6 +109,7 @@ document.addEventListener('click',e=>{
  case'clearSample':{const s=freshState();s.settings={...state.settings,ignored:[]};s.categories=state.categories;s.incomeCats=state.incomeCats;s.insts=state.insts;s.px={...state.px};set_state(s);closeSheet();ui.card=null;commit('Örnek veriler temizlendi');pxChanged();break}
  case'legacyImport':legacySheet();break;
  case'exportBk':exportBackup();break;
+ case'icsSheet':icsSheet();break;
  case'lockNow':lockApp();break;
  case'pwForm':pwSheet();break;
  case'restore':importLegacyText($('#bk').value);break;
@@ -188,6 +189,15 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').innerHT
  if(e.key==='Enter'&&e.target.id==='q-text'){e.preventDefault();applyQuick(e.target.value)}});
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target;const d=Object.fromEntries(new FormData(f));const id=f.dataset.id;
+ if(f.id==='fIcs'){const o={cards:!!d.cards,loans:!!d.loans,subs:!!d.subs,amounts:!!d.amounts};const r=buildIcs(o);if(!r.count){toast('Seçtiğin türde yaklaşan ödeme yok');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.text],{type:'text/calendar;charset=utf-8'}));a.download='cuzdanim-odemeler.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+  closeSheet();toast(`${r.count} ödeme günü takvim dosyasına yazıldı`);return}
+ if(f.id==='fRefund'){const t=state.tx.find(x=>x.id===id);if(!t)return;const total=txTotal(t);const amt=num(d.amount);
+  if(!(amt>0)){toast('Geçerli bir tutar gir');return}if(amt>total+0.004){toast(`İade tutarı harcamadan (${NF.format(total)}) fazla olamaz`);return}
+  const date=parseDMY(d.date);if(!date){toast('Tarihi gg/aa/yyyy biçiminde gir');return}if(date<t.date){toast('İade tarihi harcamadan önce olamaz');return}if(date>todayS){toast('İade tarihi bugünden ileri olamaz');return}
+  t.refund={date,ts:Date.now()};if(amt<total-0.004)t.refund.amount=Math.round(amt*100)/100;
+  const k=cardOf(t.source);const rc=k?charges(k).find(c=>c.refund&&c.t===t):null;closeSheet();
+  commit(rc?`${t.refund.amount?'Kısmi iade':'İade'} kaydedildi: ${NF.format(-rc.amt)} ekstreye alacak yazıldı${rc.cancelled?`, ${rc.cancelled} taksit iptal edildi`:''}`:`${t.refund.amount?'Kısmi iade':'İade'} kaydedildi`);return}
  if(f.id==='fTx'){const mode=formMode(f);
   if(mode==='asset'||mode==='assetcash'){const a=readAsset(d,mode);if(!a)return;const na={id:uid(),...a};state.assets.push(na);if(isAcct(na))setBalance(na,na.value);closeSheet();commit('Varlık eklendi');pxChanged();
    /* ilk hesap eklendiyse hesabı olmayan düzenli gelirleri bu hesaba bağlamayı öner */

@@ -1,7 +1,7 @@
 import {nextPayment} from '../finance/cards.js';
 import {isOpen,weakPassword} from '../vault.js';
 import {assetKey,assetType,qtyUnit} from '../config.js';
-import {acctOf,assetRet,cardOf,catOf,incOf,instOf,srcName,txTotal} from '../finance/ledger.js';
+import {acctOf,assetRet,cardOf,catOf,incOf,instOf,refundPart,srcName,txTotal} from '../finance/ledger.js';
 import {assetReal,sellValue,spreadOf,staleDays} from '../finance/real.js';
 import {subFor} from '../finance/recurring.js';
 import {backupDue,state,storageOK,ui} from '../store.js';
@@ -29,7 +29,7 @@ export function iosNotInstalled(){try{const ios=/iP(hone|ad|od)/.test(navigator.
  return ios&&!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)&&!navigator.standalone}catch(e){return false}}
 export const eyeBtn=()=>`<button class="eye" data-a="hide" aria-pressed="${hid()}" aria-label="${hid()?'Tutarları göster':'Tutarları gizle'}">${ic(hid()?'eyeoff':'eye',1.8)}</button>`;
 export function txItem(t,extra){
- if(extra&&extra.refund){const n=Math.max(1,+t.inst||1);const info=n>1?`Taksitli işlem iadesi${extra.cancelled?` · kalan ${extra.cancelled} taksit iptal edildi`:''}`:'İade';
+ if(extra&&extra.refund){const n=Math.max(1,+t.inst||1);const info=extra.partial?(n>1?'Kısmi iade · taksitler sürüyor':'Kısmi iade'):n>1?`Taksitli işlem iadesi${extra.cancelled?` · kalan ${extra.cancelled} taksit iptal edildi`:''}`:'İade';
   return`<button class="item" data-a="editTx" data-id="${esc(t.id)}"><span class="ic" style="background:var(--good)">↩</span><div><div class="t">İade · ${esc(t.desc||catOf(t.catId).name)}</div><div class="m">${info}</div></div><div class="a num pos">+${fm(-extra.amt)}<small>${fmDate(t.refund.date)}</small></div></button>`}
  let color,letter,title=t.desc||'',meta=[],amt,sign='';
  if(t.type==='income'){const c=incOf(t.catId);color=c.color;letter=c.name.charAt(0);title=title||c.name;meta.push(esc(c.name));if(acctOf(t.acct))meta.push('→ '+esc(acctOf(t.acct).name));if(t.recId)meta.push('<span class="pill">Düzenli</span>');sign='+';amt=t.amount}
@@ -40,7 +40,7 @@ export function txItem(t,extra){
  if(t.inst>1&&t.type==='expense')meta.push(`<span class="pill acc">${extra?`Taksit ${extra.k+1}/${extra.n}`:`${t.inst} taksit`}</span>`);
  if(t.type==='expense'&&!extra&&+t.total>+t.amount)meta.push(`vade farkı ${fm(t.total-t.amount)}`);
  if(t.type==='expense'&&subFor(t))meta.push('<span class="pill acc">Abonelik</span>');
- if(t.refund&&!extra)meta.push('<span class="pill good">İade edildi</span>');
+ if(t.refund&&!extra)meta.push(refundPart(t)?`<span class="pill good">${fm(refundPart(t))} iade</span>`:'<span class="pill good">İade edildi</span>');
  const loc=t.loc?`<span class="loc">${ic('pin')}${esc(t.loc)}</span>`:'';
  return`<button class="item" data-a="editTx" data-id="${esc(t.id)}"><span class="ic" style="background:${safeColor(color)}">${esc(letter)}</span><div><div class="t">${esc(title)}</div><div class="m">${meta.join(' · ')}</div>${loc?`<div class="m">${loc}</div>`:''}</div><div class="a num ${t.type==='income'?'pos':''}"><span class="${t.refund&&!extra?'strike':''}">${sign}${fm(amt)}</span>${extra||t.inst>1?`<small>${extra?fmDate(t.date):'Toplam'}</small>`:''}</div></button>`}
 export const chgPill=v=>v==null?'':`<span class="chg ${v>0.004?'up':v<-0.004?'down':'flat'}">${v>0.004?'▲ ':v<-0.004?'▼ ':''}%${Math.abs(v).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;

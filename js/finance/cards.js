@@ -1,5 +1,5 @@
 import {RULE_DEFAULTS} from '../config.js';
-import {cardOf,txTotal} from './ledger.js';
+import {cardOf,refundPart,txTotal} from './ledger.js';
 import {state} from '../store.js';
 import {TODAY,dim,pd,todayS,ymd} from '../util.js';
 import {memoBy} from './memo.js';
@@ -14,9 +14,10 @@ export function dueOf(card,i){const c=cutOf(card,i);return new Date(c.getFullYea
 /* iade: iade tarihinden sonraki taksitler iptal, o güne kadar yansıyanlar iade dönemine alacak olarak düşer */
 export function charges(card,s=state){
  const out=[];for(const t of s.tx){if(t.type!=='expense'||t.source!==card.id)continue;const n=Math.max(1,+t.inst||1);const base=stmtIdx(card,t.date);const per=txTotal(t)/n;
-  const rIdx=t.refund?Math.max(base,stmtIdx(card,t.refund.date)):Infinity;let posted=0,pc=0;
-  for(let k=0;k<n;k++){const idx=base+k;if(idx>rIdx)continue;out.push({t,k,n,amt:per,idx});posted+=per;pc++}
-  if(t.refund)out.push({t,refund:true,k:-1,n,amt:-posted,idx:rIdx,cancelled:n-pc})}return out}
+  const part=refundPart(t);const rIdx=t.refund?Math.max(base,stmtIdx(card,t.refund.date)):Infinity;let posted=0,pc=0;
+  /* kısmi iade: taksitler sürer, iade tutarı iade dönemine alacak yazılır */
+  for(let k=0;k<n;k++){const idx=base+k;if(idx>rIdx&&!part)continue;out.push({t,k,n,amt:per,idx});posted+=per;pc++}
+  if(t.refund)out.push({t,refund:true,partial:!!part,k:-1,n,amt:part?-part:-posted,idx:rIdx,cancelled:part?0:n-pc})}return out}
 export function payments(card,s=state){return s.tx.filter(t=>t.type==='payment'&&t.source===card.id)}
 /* ---------- kredi kartı kuralları (TCMB/BDDK, Aralık 2026) ----------
    asgari ödeme: limit ≤100 bin %20, ≤200 bin %30, üstü %40 · aylık azami faiz dönem borcuna göre · faize KKDF %15 + BSMV %15 eklenir */

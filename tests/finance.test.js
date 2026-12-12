@@ -175,3 +175,33 @@ test('tarih ve sembol normalizasyonu',()=>{
  assert.equal(normSym('kripto','btcusdt'),'BTC');assert.equal(normSym('doviz','USDTRY'),'USD');assert.equal(normSym('altin','çeyrek altın'),'CEYREK');
  assert.equal(assetKey({type:'altin',code:''}),'altin:GRAM');assert.equal(assetKey({type:'hisse',code:'THYAO'}),null);
  assert.equal(mIdx('2026-03-15'),2026*12+2)});
+
+/* ---------- kısmi iade ---------- */
+import {refundPart,fullRefund,netTotal} from '../js/finance/ledger.js';
+test('kısmi iade: taksitler sürer, iade tutarı alacak yazılır, harcama azalır',()=>{
+ const card={id:'kq',name:'K',cutDay:15,dueOffset:10,limit:50000};
+ const t={id:'q1',type:'expense',amount:3000,inst:3,source:'kq',catId:'x',date:'2026-01-05',refund:{date:'2026-02-03',amount:600}};
+ const s={tx:[t],cards:[card]};
+ assert.equal(refundPart(t),600);assert.equal(fullRefund(t),false);assert.equal(netTotal(t),2400);
+ const ch=charges(card,s);assert.equal(ch.filter(c=>!c.refund).length,3,'üç taksit de durur');
+ const r=ch.find(c=>c.refund);assert.equal(r.amt,-600);assert.equal(r.cancelled,0);assert.equal(r.partial,true)});
+test('iade tutarı tamamına eşitse tam iade sayılır (kalan taksitler iptal)',()=>{
+ const card={id:'kq',name:'K',cutDay:15,dueOffset:10,limit:50000};
+ const t={id:'q2',type:'expense',amount:3000,inst:3,source:'kq',catId:'x',date:'2026-01-05',refund:{date:'2026-02-03',amount:3000}};
+ assert.equal(fullRefund(t),true);assert.equal(netTotal(t),0);
+ const ch=charges(card,{tx:[t],cards:[card]});const r=ch.find(c=>c.refund);assert.equal(ch.filter(c=>!c.refund).length,2);assert.equal(r.cancelled,1);assert.equal(r.amt,-2000)});
+
+/* ---------- takvime aktarma ---------- */
+import {buildIcs,calendarItems} from '../js/ics.js';
+test('takvim: kart, kredi ve abonelik günleri; satırlar 75 baytı geçmez; tutarsız seçenek',()=>{
+ const today=TODAY;const ds=d=>ymd(new Date(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate()+d));const ci=stmtIdx({cutDay:15},ymd(TODAY));
+ const s={cards:[{id:'kc',name:'Bonus, Altın; Kart',cutDay:15,dueOffset:10,limit:20000}],tx:[{id:'a',type:'expense',amount:1200,source:'kc',catId:'x',date:ds(-2)}],
+  loans:[{id:'l1',kind:'kredi',name:'İhtiyaç kredisi',principal:12000,term:12,rate:0,start:ds(20)}],
+  subs:[{id:'s1',name:'Müzik',amount:59.99,cycle:'monthly',day:20,source:'cash',status:'active',lastDate:ds(-25)}],settings:{}};
+ const items=calendarItems({},s,today);
+ assert.ok(items.some(i=>i.uid==='card-kc-'+ci),'açık dönem son ödeme günü');
+ assert.equal(items.filter(i=>i.uid.startsWith('loan-l1')).length,12);assert.ok(items.some(i=>i.uid.startsWith('sub-s1')));
+ const {text,count}=buildIcs({},s,today,new Date(Date.UTC(2026,0,10,8)));
+ assert.equal(count,items.length);assert.ok(text.startsWith('BEGIN:VCALENDAR\r\n'));assert.ok(text.includes('SUMMARY:Bonus\\, Altın\\; Kart · kart son ödeme günü'));
+ assert.ok(text.includes('DTSTART;VALUE=DATE:'+ymd(dueOf({cutDay:15,dueOffset:10},ci)).replace(/-/g,'')));const enc=new TextEncoder();for(const line of text.split('\r\n'))assert.ok(enc.encode(line).length<=75,line);
+ assert.ok(!buildIcs({amounts:false},s,today).text.includes('DESCRIPTION:Taksit'),'tutarlar yazılmaz')});

@@ -1,4 +1,4 @@
-import {cardOf,catOf,incOf,monthSpend,txTotal} from '../finance/ledger.js';
+import {cardOf,catOf,incOf,monthSpend,netTotal} from '../finance/ledger.js';
 import {state,ui} from '../store.js';
 import {monthbar,topbar,txItem} from '../ui/components.js';
 import {$,esc,fm,fmDateL,fmMonth,mIdx,norm} from '../util.js';
@@ -18,7 +18,7 @@ export function renderTxList(){
  let summary;
  if(!q&&(ui.filter==='all'||ui.filter==='expense')){const ms=monthSpend(ui.month);
   summary=`${list.length} hareket${ms.total?` · bu ayın gideri ${fm(ms.total)}${ms.carried>0.5?` (${fm(ms.carried)} önceki aylardan taksit)`:''}`:''}`}
- else{const sum=list.filter(t=>t.type==='expense'&&!t.refund).reduce((a,t)=>a+txTotal(t),0);summary=`${list.length} hareket${sum?` · giderler ${fm(sum)}`:''}`}
+ else{const sum=list.filter(t=>t.type==='expense').reduce((a,t)=>a+netTotal(t),0);summary=`${list.length} hareket${sum?` · giderler ${fm(sum)}`:''}`}
  let h=scope+`<p class="small muted" style="margin:0 0 8px">${summary}</p><div class="panel list">`;let day='',mon=-1;
  for(const t of list){const m=mIdx(t.date);if(allMonths&&m!==mon){mon=m;h+=`<div class="dayh" style="font-weight:700">${fmMonth(m)}</div>`}
   if(t.date!==day){day=t.date;h+=`<div class="dayh">${fmDateL(day)}</div>`}h+=txItem(t)}

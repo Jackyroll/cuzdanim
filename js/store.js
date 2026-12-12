@@ -30,7 +30,7 @@ export function sanitize(s){
  for(const k of['categories','incomeCats','insts','cards','assets','tx','watch','positions','alerts','subs','recurring','loans','goals'])if(Array.isArray(s[k]))s[k]=s[k].filter(x=>x&&typeof x==='object');
  for(const k of['categories','incomeCats','insts','cards','assets','tx','watch','positions','subs','recurring','loans','goals'])if(Array.isArray(s[k]))s[k].forEach(x=>clean(x));
  for(const c of s.cards||[]){c.cutDay=Math.min(31,Math.max(1,Math.round(+c.cutDay||1)));c.dueOffset=Math.min(31,Math.max(1,Math.round(+c.dueOffset||10)));if(c.last4!=null)c.last4=String(c.last4).replace(/\D/g,'').slice(0,4)}
- for(const t of s.tx||[]){t.inst=Math.min(60,Math.max(1,Math.round(+t.inst||1)));if(t.refund&&typeof t.refund==='object'){if(!okDate(t.refund.date))t.refund.date=t.date}else delete t.refund}
+ for(const t of s.tx||[]){t.inst=Math.min(60,Math.max(1,Math.round(+t.inst||1)));if(t.refund&&typeof t.refund==='object'){if(!okDate(t.refund.date))t.refund.date=t.date;if('amount' in t.refund&&!(+t.refund.amount>0))delete t.refund.amount;else if('amount' in t.refund)t.refund.amount=+t.refund.amount}else delete t.refund}
  if(s.budgets&&typeof s.budgets==='object')for(const k of Object.keys(s.budgets)){const n=+s.budgets[k];if(isFinite(n)&&n>0)s.budgets[k]=n;else delete s.budgets[k]}
  if(s.settings&&typeof s.settings==='object')clean(s.settings);
  return s}

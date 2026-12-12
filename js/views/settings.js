@@ -1,3 +1,4 @@
+import {calendarItems} from '../ics.js';
 import {bioAvailable,bioEnabled,isOpen} from '../vault.js';
 import {ACCENTS,BGS,RATES_AT,RULES_AT,SPREAD_DEF} from '../config.js';
 import {rules} from '../finance/cards.js';
@@ -28,6 +29,18 @@ export function catEditor(list,title){return`<div class="field"><span>${title}</
 /* Ayarlar katlanır bölümlerden oluşur; açık bölümler yeniden çizimde açık kalır */
 export const openSecs=new Set();
 export const sec=(k,title,body)=>`<details class="sset" data-sec="${k}" ${openSecs.has(k)?'open':''}><summary>${title}</summary><div class="stack">${body}</div></details>`;
+/* takvime aktarma seçenekleri */
+export function icsSheet(){const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const n=calendarItems().length;
+ openSheet('Takvime aktar',`<form id="fIcs" class="stack" novalidate>
+ <p style="margin:0">Önümüzdeki 12 ayın ödeme günleri tek bir takvim dosyası olarak iner. Her olay bir gün önce sabah 09:00’da hatırlatır.</p>
+ <label class="chk"><input type="checkbox" name="cards" checked> Kart son ödeme günleri</label>
+ <label class="chk"><input type="checkbox" name="loans" checked> Kredi taksitleri ve borçlar</label>
+ <label class="chk"><input type="checkbox" name="subs" checked> Abonelik yenilemeleri</label>
+ <label class="chk"><input type="checkbox" name="amounts" checked> Tutarları da yaz</label>
+ <p class="hint" style="margin:0">Takvim uygulaman (iCloud, Google) olayları kendi sunucusunda şifresiz saklar. Kart adlarının ve tutarların orada görünmesini istemiyorsan <b>Tutarları da yaz</b>’ı kapat. Tutarlar bugünkü veriyle yazılır; kartın ya da kredin değişince yeniden aktar.</p>
+ <button class="btn" type="submit"${n?'':' disabled'}>${n?'Takvim dosyasını indir':'Aktarılacak ödeme yok'}</button>
+ <p class="small muted" style="margin:0">${ios?'İndirince açılan pencerede <b>Tümünü ekle</b>’ye dokun.':'İnen dosyaya dokun ve Takvim uygulamasıyla aç. Google Takvim telefonda dosya açmıyorsa bilgisayardan calendar.google.com › Ayarlar › İçe aktar ile ekle.'}</p></form>`)}
 export function settingsSheet(){const s=state.settings;const sc=$('.sheet')?.scrollTop||0;
  openSheet('Ayarlar',`<div class="stack">
  ${sec('security','Güvenlik',`<p class="hint" style="margin:0">Verilerin bu cihazda ana şifrenle şifrelenmiş olarak durur. Şifren hiçbir yere gönderilmez ve kaydedilmez; unutursan veriler kurtarılamaz.</p>
@@ -41,6 +54,8 @@ export function settingsSheet(){const s=state.settings;const sc=$('.sheet')?.scr
   <div class="btnrow"><button class="btn" data-a="exportBk">Şifreli yedek indir</button></div>
   <label class="field"><span>Yedekten geri yükle (.cuzdan ya da eski sürümün .json yedeği)</span><input type="file" id="bkfile" accept=".cuzdan,.json,.txt,application/json,text/plain"></label>
   <button class="link" data-a="legacyImport" style="align-self:flex-start">Eski sürümden metin olarak aktar ›</button></div></div>
+ <div class="field"><span>Takvime aktar</span><div class="note" style="padding:0"><span>Kart son ödeme günlerini, kredi taksitlerini ve abonelik yenilemelerini telefonunun takvimine ekle; bir gün önce hatırlatır.</span>
+  <div class="btnrow"><button class="btn sec" data-a="icsSheet">📅 Ödeme günlerini takvime aktar</button></div></div></div>
  <div class="field"><span>Telefon değiştiriyorum</span><ol class="small" style="margin:0;padding-left:20px;line-height:1.6"><li>Bu cihazda <b>Şifreli yedek indir</b>e dokun ve dosyayı bulutuna ya da e-postana koy.</li><li>Yeni telefonda Cüzdanım’ı aç; ilk ekranda <b>Yedekten geri yükle</b>yi seç ve dosyayı göster.</li><li>Yedeği aldığın zamanki ana şifreni gir. Sonra yeni telefonda uygulamayı ana ekrana ekle.</li></ol></div>
  <div class="btnrow">${state.sample&&isOpen()?'<button class="btn sec" data-a="clearSample">Örnek verileri temizle</button>':''}<button class="btn danger" data-sa="wipeSheet">Tüm verileri sil</button></div>`)}
  ${sec('px','Canlı fiyatlar ve bildirimler',`<div class="field"><span>Canlı fiyatlar</span><div class="note" style="padding:0">${state.px.on?`<span>Açık. Döviz: Avrupa Merkez Bankası (Frankfurter), kripto ve altın: Binance. Uygulama açıkken dakikada bir yenilenir.</span><button class="btn sec" data-a="pxOff">Canlı fiyatları kapat</button>`:`<span>Kapalı. Açınca yalnızca takip ettiğin sembollerin adı fiyat sunucularına gider.</span><button class="btn sec" data-a="pxOn">Canlı fiyatları aç</button>`}</div></div>

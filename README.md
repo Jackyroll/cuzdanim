@@ -24,6 +24,9 @@ Hesap açmazsın, hiçbir bankaya bağlanmazsın. Verilerin yalnızca kendi ciha
   - Nakit, vadesiz ve vadeli mevduat, para piyasası fonu, fon, hisse, döviz, altın, kripto. Her birinin hangi banka ya da uygulamada durduğu da kaydedilir.
   - Alım-satım geçmişinden ortalama maliyet ve gerçekleşen kâr.
   - Enflasyondan arındırılmış (reel) getiri ve "hemen bozdursan ne kadar eksik alırsın" hesabı.
+- **İade:** tamamı ya da bir kısmı (sepetten tek ürün). Tam iadede kalan taksitler iptal olur; kısmi iadede taksitler sürer, iade tutarı ekstreye alacak yazılır.
+- **Silmeyi geri al:** silinen her şey 8 saniye içinde geri alınabilir.
+- **Takvime aktar:** kart son ödeme günleri, kredi taksitleri ve abonelik yenilemeleri .ics dosyası olarak telefon takvimine eklenir (bir gün önce hatırlatma).
 - **Hesaplar arası aktarım:** hesaptan hesaba ya da hesaptan fona, mevduata (ve geri). Bakiyeler ve fonun değeri güncellenir; aktarım gider ya da gelir sayılmaz, silinince geri alınır.
 - **Borçlar:** eşit taksitli kredi, KMH ve kişilere borç.
 - **Takip ve pozisyonlar:**
