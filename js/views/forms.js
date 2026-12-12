@@ -1,7 +1,7 @@
 import {parseEntry} from '../quick.js';
 import {ASSET_TYPES,AUTOK,AUTO_TYPES,CARD_COLORS,GOLD_NAMES,assetKey,assetType,cleanSym,normSym,wkind} from '../config.js';
 import {cardDebt,charges,dueOf,nextPayment,paymentTarget,stmtIdx,trackStart} from '../finance/cards.js';
-import {acctList,acctOf,cardOf,isAcct} from '../finance/ledger.js';
+import {acctList,acctOf,cardOf,isAcct,transferTargets} from '../finance/ledger.js';
 import {rateOf} from '../finance/real.js';
 import {recName,subFor} from '../finance/recurring.js';
 import {state} from '../store.js';
@@ -22,7 +22,7 @@ export function assetFields(a){return`
 export function txForm(id,preset={}){
  const t=state.tx.find(x=>x.id===id)||{type:'expense',amount:'',desc:'',catId:state.categories[0]?.id,source:state.cards[0]?.id||'cash',date:todayS,inst:1,loc:'',...preset};
  const kind=preset.kind||(t.type==='income'?t.catId:state.incomeCats[0]?.id);
- const types=[['expense','Gider'],['income','Gelir / Varlık'],['payment','Kart ödemesi']];
+ const types=[['expense','Gider'],['income','Gelir / Varlık'],['payment','Kart ödemesi'],['transfer','Aktarım']];
  const isExp=id&&t.type==='expense';const sub=isExp?subFor(t):null;const rec=t.recId?state.recurring.find(r=>r.id===t.recId):null;
  let refundInfo='';if(isExp&&t.refund){const k=cardOf(t.source);const rc=k?charges(k).find(c=>c.refund&&c.t===t):null;refundInfo=`İade edildi · ${fmDate(t.refund.date)}${rc?` · ${fm(-rc.amt)} ekstreye alacak yazıldı${rc.cancelled?`, kalan ${rc.cancelled} taksit iptal edildi`:''}`:''}`}
  openSheet(id?'Hareketi düzenle':'Yeni kayıt',`${isExp?`<div class="stack" style="gap:8px;margin-bottom:14px">${t.refund?`<div class="banner" style="background:color-mix(in srgb,var(--good) 13%,var(--surface))"><span>${esc(refundInfo)}</span></div>`:''}<div class="txacts">${t.refund?`<button type="button" class="btn sec" data-a="unrefund" data-id="${esc(id)}">İadeyi geri al</button>`:`<button type="button" class="btn sec" data-a="refund" data-id="${esc(id)}">↩ İade et</button>`}${sub?`<button type="button" class="btn sec" data-a="subForm" data-id="${esc(sub.id)}">↻ Abonelik: ${esc(sub.name)}</button>`:`<button type="button" class="btn sec" data-a="markSub" data-id="${esc(id)}">↻ Abonelik olarak ekle</button>`}</div></div>`:''}
@@ -31,13 +31,14 @@ export function txForm(id,preset={}){
  <form id="fTx" data-id="${esc(id||'')}" novalidate>
  <div class="seg" role="radiogroup" aria-label="Kayıt türü">${types.map(([k,l])=>`<label><input type="radio" name="type" value="${k}" ${t.type===k?'checked':''}><span>${l}</span></label>`).join('')}</div>
  <label class="field" data-show="income asset assetcash"><span>Tür</span><select id="tx-kind" name="kind"><optgroup label="Gelir">${state.incomeCats.map(c=>opt(c.id,c.name,c.id===kind)).join('')}</optgroup>${id?'':`<optgroup label="Varlık ekle">${ASSET_TYPES.map(a=>opt('a:'+a.id,a.name,'a:'+a.id===kind)).join('')}</optgroup>`}</select></label>
- <label class="field" data-show="expense income payment"><span data-amt-lbl>Tutar (₺)</span><input id="tx-amount" data-num="tl" name="amount" inputmode="decimal" placeholder="0,00" value="${t.amount!==''?fmIn(t.amount):''}"></label>
+ <label class="field" data-show="expense income payment transfer"><span data-amt-lbl>Tutar (₺)</span><input id="tx-amount" data-num="tl" name="amount" inputmode="decimal" placeholder="0,00" value="${t.amount!==''?fmIn(t.amount):''}"></label>
  <div class="chips" id="pay-chips" data-show="payment"></div><p class="hint" id="pay-target" data-show="payment" style="margin:0"></p>
- <label class="field" data-show="expense income payment"><span>Açıklama</span><input id="tx-desc" name="desc" value="${esc(t.desc)}" list="descs" autocomplete="off"></label>
+ ${transferFields(t)}
+ <label class="field" data-show="expense income payment transfer"><span>Açıklama</span><input id="tx-desc" name="desc" value="${esc(t.desc)}" list="descs" autocomplete="off"></label>
  <datalist id="descs">${descOptions(t.type)}</datalist>
  ${assetFields({code:preset.acode||''})}
  <p class="hint" data-show="assetcash" style="margin:0">Bugünkü bakiyeyi yaz. Bugüne kadarki hareketler (bugün yatan maaş dahil) bu tutarın içinde sayılır; bundan sonrakiler eklenip düşülür.</p>
- <div class="grid2">${dateField('tx-date','date',t.date,'Tarih','data-show="expense income payment asset"')}
+ <div class="grid2">${dateField('tx-date','date',t.date,'Tarih','data-show="expense income payment asset transfer"')}
  <label class="field" data-show="expense payment"><span data-lbl>Ödeme aracı</span><select id="tx-source" name="source" data-init="${esc(id?(t.source==='cash'&&t.acct?'acct:'+t.acct:t.source):(preset.source||defaultSrc()))}"></select></label>
  <label class="field" data-show="income payment"><span data-acct-lbl>Hesap</span>${acctList().length?'':'<button type="button" class="link" data-a="addAcct" style="justify-self:start">+ Hesap ekle</button>'}<select id="tx-acct" name="acct">${opt('','Hesaba bağlama',!(id?t.acct:(t.acct??acctList()[0]?.id)))}${acctList().map(a=>opt(a.id,a.name,a.id===(id?t.acct:(t.acct??acctList()[0]?.id)))).join('')}</select></label></div>
  <div class="grid2" data-show="expense"><label class="field"><span>Kategori</span><select id="tx-cat" name="catId">${state.categories.map(c=>opt(c.id,c.name,c.id===t.catId)).join('')}</select></label>
@@ -94,7 +95,14 @@ export function formMode(f){const r=f.querySelector('[name=type]:checked');const
  const k=f.querySelector('[name=kind]').value;if(k.startsWith('a:'))return assetType(k.slice(2)).group==='cash'?'assetcash':'asset';return'income'}
 /* gider: kartlar + hesaplar (bakiyeden düşer) + diğer nakit; kart ödemesi: sadece kartlar */
 /* açıklama önerileri yalnız aynı türdeki kayıtlardan (gider formunda "Maaş" ya da "Kart borcu ödemesi" çıkmasın) */
-export function descOptions(mode){const type=mode==='payment'?'payment':mode==='expense'?'expense':'income';
+/* aktarım: nereden → nereye (hesaplar ve fiyatı elle girilen yatırımlar) */
+function transferFields(t){const list=transferTargets();const lbl=a=>a.name+(isAcct(a)?' (hesap)':' · '+assetType(a.type).name);
+ const from=t.from||(list.find(isAcct)||list[0]||{}).id,to=t.to||(list.find(a=>a.id!==from)||{}).id;
+ if(list.length<2)return'<p class="hint" data-show="transfer" style="margin:0">Aktarım için en az iki hesap ya da varlık gerekir. Önce Gelir / Varlık’tan hesap ekle.</p>';
+ return`<div class="stack" data-show="transfer" style="gap:10px"><label class="field"><span>Nereden</span><select id="tx-from" name="from">${list.map(a=>opt(a.id,lbl(a),a.id===from)).join('')}</select></label>
+ <label class="field"><span>Nereye</span><select id="tx-to" name="to">${list.map(a=>opt(a.id,lbl(a),a.id===to)).join('')}</select></label></div>
+ <p class="hint" data-show="transfer" style="margin:0">Aktarım harcama ya da gelir sayılmaz. Fona ya da mevduata aktarınca varlığın değeri ve maliyeti artar; geri çekince azalır.</p>`}
+export function descOptions(mode){const type=mode==='payment'?'payment':mode==='expense'?'expense':mode==='transfer'?'transfer':'income';
  return[...new Set(state.tx.filter(x=>x.type===type).map(x=>x.desc).filter(Boolean))].slice(-60).map(d=>`<option value="${esc(d)}">`).join('')}
 /* kart ödemesinde hazır tutarlar ve ödemenin hangi ekstreye sayılacağı */
 export function payHelp(f){const chips=f.querySelector('#pay-chips'),tg=f.querySelector('#pay-target');if(!chips||formMode(f)!=='payment')return;
@@ -123,7 +131,7 @@ export function syncForm(f){if(!f)return;const mode=formMode(f);
  const dsc=f.querySelector('#descs');if(dsc)dsc.innerHTML=descOptions(mode);
  if(mode==='payment')payHelp(f);
  const al=f.querySelector('[data-acct-lbl]');if(al)al.textContent=mode==='payment'?'Ödendiği hesap':'Yattığı hesap';
- const d=f.querySelector('[name=desc]');if(d)d.placeholder=mode==='payment'?'Kart borcu ödemesi':mode==='income'?'ör. Aralık maaşı':'ör. Kahve Durağı';
+ const d=f.querySelector('[name=desc]');if(d)d.placeholder=mode==='payment'?'Kart borcu ödemesi':mode==='income'?'ör. Aralık maaşı':mode==='transfer'?'ör. Fona aktarım':'ör. Kahve Durağı';
  const sub=f.querySelector('button[type=submit]');if(sub&&!f.dataset.id)sub.textContent=isA?'Varlığı ekle':'Ekle';
  const dep=f.querySelector('[data-dep]');if(dep)dep.hidden=!(mode==='asset'&&aT==='mevduat');
  if(f.id==='fTx')syncInst(f)}

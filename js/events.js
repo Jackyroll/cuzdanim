@@ -2,7 +2,7 @@ import {commit,goTo,openCardView,render} from './app.js';
 import {armLock,exportBackup,importBackupFile,importLegacyText,lockApp,pwSheet} from './security.js';
 import {RATES_AT,RULES_AT,assetKey,cleanSym,defaultRates,defaultRules,normSym,priceNum,wkind} from './config.js';
 import {charges} from './finance/cards.js';
-import {acctList,acctOf,cardOf,isAcct,setBalance} from './finance/ledger.js';
+import {acctList,acctOf,applyTransfer,cardOf,isAcct,revertTransfer,setBalance} from './finance/ledger.js';
 import {checkBudgets,postLoans} from './finance/loans.js';
 import {checkAlerts} from './finance/positions.js';
 import {applyTrades} from './finance/real.js';
@@ -116,7 +116,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.armed!=='1'){b.dataset.armed='1';const n=b.dataset.k==='card'?state.tx.filter(t=>t.source===b.dataset.id&&(t.type==='expense'||(t.type==='payment'&&!t.acct))).length:0;
    b.textContent=n?`Karttaki ${n} harcama da silinir (hesaptan yapılan ödemeler kalır). Tekrar dokun`:'Silmek için tekrar dokun';return}
   const k=b.dataset.k,id=b.dataset.id;
-  if(k==='tx')state.tx=state.tx.filter(t=>t.id!==id);
+  if(k==='tx'){const t=state.tx.find(x=>x.id===id);if(t&&t.type==='transfer')revertTransfer(t);state.tx=state.tx.filter(x=>x.id!==id)}
   if(k==='card'){const gone=cardOf(id);const deps=state.cards.filter(c=>c.shareWith===id);
    /* ortak limit: ilk bağlı kart yeni ana kart olur, diğerleri ona bağlanır; limit katlanmaz */
    if(deps.length){const root=deps[0];root.shareWith='';root.limit=+gone.limit||0;for(const c of deps.slice(1))c.shareWith=root.id}
@@ -199,10 +199,12 @@ document.addEventListener('submit',e=>{
    Object.assign(o,{catId:d.catId,source:sv.startsWith('acct:')?'cash':sv,inst:+d.inst||1,loc:(d.loc||'').trim()});if(sv.startsWith('acct:'))o.acct=sv.slice(5);
    if(o.inst>1){const T=num(d.total);if(T>0&&Math.abs(T-amt)>0.004){if(T<amt){toast('Taksitli fiyat peşin fiyattan düşük olamaz');return}o.total=Math.round(T*100)/100;o.rate=+(((T/amt-1)/o.inst)*100).toFixed(3)}}}
   else if(d.type==='payment'){if(!d.source){toast('Önce bir kart ekle');return}o.source=d.source;if(d.acct)o.acct=d.acct}
+  else if(d.type==='transfer'){if(!d.from||!d.to||d.from===d.to){toast('Nereden ve nereye için farklı iki hesap seç');return}
+   if(date>todayS){toast('Aktarım tarihi bugünden ileri olamaz');return}o.from=d.from;o.to=d.to;if(!o.desc)o.desc='Aktarım'}
   else{o.catId=d.kind;if(d.acct)o.acct=d.acct}
   let msg=id?'Kaydedildi':'Eklendi';
-  if(id){const t=state.tx.find(x=>x.id===id);for(const k of['catId','source','inst','loc','total','rate','acct'])delete t[k];Object.assign(t,o)}
-  else{const nt={id:uid(),ts:Date.now(),...o};state.tx.push(nt);
+  if(id){const t=state.tx.find(x=>x.id===id);if(t.type==='transfer')revertTransfer(t);for(const k of['catId','source','inst','loc','total','rate','acct','from','to'])delete t[k];Object.assign(t,o);if(t.type==='transfer')applyTransfer(t)}
+  else{const nt={id:uid(),ts:Date.now(),...o};state.tx.push(nt);if(nt.type==='transfer'){applyTransfer(nt);msg='Aktarıldı'}
    if(d.type==='income'&&d.repeat){const dd=pd(date);const r={id:'r'+uid(),acct:o.acct||'',catId:o.catId,desc:o.desc,amount:amt,freq:d.freq==='weekly'?'weekly':'monthly',day:dd.getDate(),dow:dd.getDay(),start:date,last:date,active:true};state.recurring.push(r);nt.recId=r.id;const n=postRecurring();msg=`Düzenli gelir planlandı: ${recWhen(r)}${n?` · ${n} geçmiş ödeme eklendi`:''}`}}
   if(d.type==='expense')syncSubs();
   closeSheet();commit(msg);return}

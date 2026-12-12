@@ -101,3 +101,32 @@ test('likidasyon uyarısı: yüksek kaldıraçta girişte düşmez, yaklaşınca
  const at=price=>{state.quotes['kripto:BTC']={price:price*40,native:price,cur:'USD'};checkAlerts()};
  near(posCalc(p).liq,100000*(1-1/25+0.005),1e-6);
  at(100000);assert.equal(!!p.hit.liq,false);at(97000);assert.equal(p.hit.liq,true);at(99500);assert.equal(p.hit.liq,false)});
+
+/* ---------- hesaplar arası aktarım ---------- */
+import {applyTransfer,revertTransfer,transferTargets} from '../js/finance/ledger.js';
+const acct=(id,v)=>({id,type:'vadesiz',name:id,base:v,baseDate:day(-1),baseTs:0,value:v});
+
+test('aktarım: hesaptan hesaba iki bakiye de değişir, toplam aynı kalır',()=>{
+ state.assets=[acct('a',10000),acct('b',2000)];state.tx=[{id:'t',type:'transfer',amount:3000,from:'a',to:'b',date:todayS,ts:Date.now()}];
+ recalcBalances();assert.equal(state.assets[0].value,7000);assert.equal(state.assets[1].value,5000);
+ assert.equal(monthSpend(TODAY.getFullYear()*12+TODAY.getMonth()).total,0,'aktarım gider sayılmaz')});
+
+test('aktarım: hesaptan fona değer ve maliyet artar; silinince geri alınır',()=>{
+ const fon={id:'f',type:'ppf',name:'PPF',value:1000,cost:900};state.assets=[acct('a',10000),fon];
+ const t={id:'t',type:'transfer',amount:4000,from:'a',to:'f',date:todayS,ts:Date.now()};state.tx=[t];applyTransfer(t);recalcBalances();
+ assert.deepEqual([state.assets[0].value,fon.value,fon.cost],[6000,5000,4900]);
+ revertTransfer(t);state.tx=[];recalcBalances();assert.deepEqual([state.assets[0].value,fon.value,fon.cost],[10000,1000,900])});
+
+test('aktarım: fondan hesaba çekişte maliyet orantılı azalır',()=>{
+ const fon={id:'f',type:'fon',name:'Fon',value:2000,cost:1000};state.assets=[acct('a',0),fon];
+ const t={id:'t',type:'transfer',amount:500,from:'f',to:'a',date:todayS,ts:Date.now()};state.tx=[t];applyTransfer(t);recalcBalances();
+ assert.deepEqual([fon.value,fon.cost,state.assets[0].value],[1500,750,500])});
+
+test('aktarım hedefleri: fiyatı otomatik gelen varlıklar listelenmez',()=>{
+ state.assets=[acct('a',1),{id:'g',type:'altin',code:'GRAM',name:'Altın',value:1},{id:'f',type:'ppf',name:'PPF',value:1}];
+ assert.deepEqual(transferTargets().map(a=>a.id),['a','f'])});
+
+test('aktarım: maliyeti bilinmeyen varlıkta maliyet değişmez, boş varlıkta tutar maliyet olur',()=>{
+ const a={id:'f',type:'ppf',name:'P',value:5000,cost:0},b={id:'g',type:'fon',name:'F',value:0,cost:0};state.assets=[acct('a',9000),a,b];
+ const t1={id:'1',type:'transfer',amount:3000,from:'a',to:'f',date:todayS},t2={id:'2',type:'transfer',amount:1000,from:'a',to:'g',date:todayS};applyTransfer(t1);applyTransfer(t2);
+ assert.deepEqual([a.value,a.cost,b.value,b.cost],[8000,0,1000,1000]);revertTransfer(t1);assert.deepEqual([a.value,a.cost],[5000,0])});

@@ -1,4 +1,4 @@
-import {assetType} from '../config.js';
+import {assetKey,assetType} from '../config.js';
 import {limitGroups} from './cards.js';
 import {loanDebt} from './loans.js';
 import {infFactor,recalcDeposits,sellValue} from './real.js';
@@ -18,7 +18,10 @@ export const acctOf=id=>id?state.assets.find(a=>a.id===id&&isAcct(a)):null;
 /* bakiye girildikten sonraki ve tarihi gelmiş hareket mi? (ileri tarihli hareket günü gelince sayılır) */
 export const after=(a,date,ts)=>date<=todayS&&(date>a.baseDate||(date===a.baseDate&&(ts||0)>(a.baseTs||0)));
 export function acctFlow(a){let v=0;
- for(const t of state.tx){if(t.acct!==a.id)continue;
+ for(const t of state.tx){
+  /* aktarım: çıkan hesaptan düşer, giren hesaba eklenir */
+  if(t.type==='transfer'){if(t.from===a.id&&after(a,t.date,t.ts))v-=+t.amount||0;if(t.to===a.id&&after(a,t.date,t.ts))v+=+t.amount||0;continue}
+  if(t.acct!==a.id)continue;
   if(t.type==='income'&&after(a,t.date,t.ts))v+=+t.amount||0;
   else if((t.type==='payment'||t.type==='loanpay')&&after(a,t.date,t.ts))v-=+t.amount||0;
   else if(t.type==='expense'&&t.source==='cash'){if(after(a,t.date,t.ts))v-=txTotal(t);
@@ -47,4 +50,20 @@ export function totals(){
  const LG=limitGroups();const lim=LG.reduce((a,g)=>a+g.limit,0);const debt=LG.reduce((a,g)=>a+g.debt,0);const availSum=LG.reduce((a,g)=>a+g.avail,0);
  const loans=typeof loanDebt==='function'?loanDebt():0;const sellLoss=state.assets.reduce((s,a)=>s+(+a.value||0)-sellValue(a),0);
  return{cash:g.cash.v,ppf:g.ppf.v,invest:g.invest.v,ppfRet:ret(g.ppf),invRet:ret(g.invest),ppfReal:rret(g.ppf),invReal:rret(g.invest),assets,lim,debt,loans,allDebt:debt+loans,sellLoss,avail:availSum,net:assets-debt-loans}}
+/* ---------- hesaplar arası aktarım ----------
+   t={type:'transfer',amount,from,to,date}: from/to varlık kimlikleri. Hesap (nakit, vadesiz) bakiyesi hareketlerden hesaplanır (acctFlow).
+   Yatırım varlığının (para piyasası fonu, fon, mevduat…) değeri ve maliyeti kayıt anında güncellenir; uygulanan fark t.applied'da
+   saklanır ve aktarım silinince ya da düzenlenince geri alınır. Fiyatı otomatik gelen varlıklar (altın, döviz, kripto) hedef olamaz. */
+const r2=v=>Math.round(v*100)/100;
+export const transferTargets=()=>state.assets.filter(a=>isAcct(a)||!assetKey(a));
+export function applyTransfer(t,s=state){const amt=+t.amount||0,out={};
+ const from=s.assets.find(a=>a.id===t.from),to=s.assets.find(a=>a.id===t.to);
+ /* maliyeti bilinmeyen (değeri olup maliyeti 0) varlıkta maliyete dokunulmaz; yoksa getiri yanlış çıkar */
+ if(to&&!isAcct(to)){const known=+to.cost>0||!(+to.value>0);to.value=r2((+to.value||0)+amt);if(known)to.cost=r2((+to.cost||0)+amt);out.to={value:amt,cost:known?amt:0}}
+ if(from&&!isAcct(from)){const v=+from.value||0,c=+from.cost||0;const dc=v>0?r2(c*Math.min(1,amt/v)):0;from.value=r2(v-amt);from.cost=r2(c-dc);out.from={value:-amt,cost:-dc}}
+ t.applied=out}
+export function revertTransfer(t,s=state){const ap=t.applied||{};const to=s.assets.find(a=>a.id===t.to),from=s.assets.find(a=>a.id===t.from);
+ if(ap.to&&to){to.value=r2(to.value-ap.to.value);to.cost=r2(to.cost-ap.to.cost)}
+ if(ap.from&&from){from.value=r2(from.value-ap.from.value);from.cost=r2(from.cost-ap.from.cost)}
+ delete t.applied}
 export const instOf=id=>id?state.insts.find(i=>i.id===id)||null:null;

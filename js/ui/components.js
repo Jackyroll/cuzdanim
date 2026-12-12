@@ -33,6 +33,7 @@ export function txItem(t,extra){
   return`<button class="item" data-a="editTx" data-id="${esc(t.id)}"><span class="ic" style="background:var(--good)">↩</span><div><div class="t">İade · ${esc(t.desc||catOf(t.catId).name)}</div><div class="m">${info}</div></div><div class="a num pos">+${fm(-extra.amt)}<small>${fmDate(t.refund.date)}</small></div></button>`}
  let color,letter,title=t.desc||'',meta=[],amt,sign='';
  if(t.type==='income'){const c=incOf(t.catId);color=c.color;letter=c.name.charAt(0);title=title||c.name;meta.push(esc(c.name));if(acctOf(t.acct))meta.push('→ '+esc(acctOf(t.acct).name));if(t.recId)meta.push('<span class="pill">Düzenli</span>');sign='+';amt=t.amount}
+ else if(t.type==='transfer'){const nm=id=>{const a=state.assets.find(x=>x.id===id);return a?a.name:'silinmiş varlık'};color='var(--accent)';letter='⇄';title=title||'Aktarım';meta.push(`${esc(nm(t.from))} → ${esc(nm(t.to))}`);amt=t.amount}
  else if(t.type==='loanpay'){color='var(--bad)';letter='%';title=title||'Kredi taksiti';meta.push('Kredi taksiti');if(acctOf(t.acct))meta.push(esc(acctOf(t.acct).name));amt=t.amount;sign='−'}
  else if(t.type==='payment'){const c=cardOf(t.source);color=c?c.color:'#555';letter='₺';title=title||'Kart ödemesi';meta.push((c?esc(c.name):'Kart')+' ödemesi');amt=t.amount}
  else{const c=catOf(t.catId);color=c.color;letter=(c.name||'?').charAt(0);meta.push(esc(c.name));meta.push(esc(srcName(t)));amt=extra?extra.amt:txTotal(t);sign='−'}

@@ -16,7 +16,7 @@ export function freshState(){return{v:5,subs:[],recurring:[],loans:[],goals:[],b
 const NUM_KEYS=new Set(['amount','total','inst','rate','limit','cutDay','dueOffset','minPct','value','cost','qty','price','drate','base','principal','term','payment','balance','krate',
  'day','dow','entry','margin','lev','sl','tp','exit','target','saved','openBal','addedPrice','realized','rcost','fee','baseTs','ts','upd','lastExport','createdAt','lockMin','small','window']);
 const DATE_KEYS=new Set(['date','mat','baseDate','start','due','since','lastDate','last','exitDate']);
-const STR_KEYS=new Set(['id','name','desc','loc','note','bank','last4','code','aname','catId','source','acct','shareWith','recId','loanId','assetId','inst','key','sym','kind','type','status','market','side','cycle','freq']);
+const STR_KEYS=new Set(['id','name','desc','loc','note','bank','last4','code','aname','catId','source','acct','shareWith','recId','loanId','assetId','inst','key','sym','kind','type','status','market','side','cycle','freq','from','to']);
 const okDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(new Date(v+'T00:00:00'));
 function clean(o,depth=0){if(!o||typeof o!=='object'||depth>4)return;
  for(const k of Object.keys(o)){const v=o[k];

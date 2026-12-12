@@ -5,7 +5,7 @@ import {$,esc,fm,fmDateL,fmMonth,mIdx,norm} from '../util.js';
 
 export function vTx(){
  return topbar('Hareketler')+`<div class="stack">`+monthbar()+`<div class="field"><input id="q" type="search" placeholder="Açıklama, kategori veya konum ara" value="${esc(ui.q)}" aria-label="Ara"></div>
- <div class="chips">${[['all','Tümü'],['expense','Giderler'],['income','Gelirler'],['payment','Kart ödemeleri']].map(([k,l])=>`<button class="chip-b ${ui.filter===k?'on':''}" data-a="filter" data-v="${k}">${l}</button>`).join('')}</div><div id="txlist"></div></div>`}
+ <div class="chips">${[['all','Tümü'],['expense','Giderler'],['income','Gelirler'],['payment','Kart ödemeleri'],['transfer','Aktarımlar']].map(([k,l])=>`<button class="chip-b ${ui.filter===k?'on':''}" data-a="filter" data-v="${k}">${l}</button>`).join('')}</div><div id="txlist"></div></div>`}
 /* arama doluyken varsayılan olarak tüm aylarda arar ("Bu ay" seçilebilir); sonuçlar ay ve gün başlıklarıyla gruplanır */
 export function renderTxList(){
  const el=$('#txlist');if(!el)return;const q=norm(ui.q);const allMonths=!!q&&ui.qScope!=='month';
